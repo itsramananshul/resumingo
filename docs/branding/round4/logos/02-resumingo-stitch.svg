@@ -1,0 +1,22 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Resumingo Stitch mascot</title>
+  <desc id="desc">A periwinkle flamingo guides a threaded needle through the edge of a one-page resume.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#121317" stroke-width="6">
+      <path d="m153 184-6 28h-14m49-28 7 28h14" fill="none"/>
+      <path fill="#9eb1fd" d="M149 152c21-20 23-40 5-57-14-13-15-29-31-35-11-4-17 3-17 11 4 12-3 22-17 23-16 1-28-13-27-29 2-27 31-44 58-38 27 6 32 27 48 42 26 24 41 53 16 88Z"/>
+      <path fill="#ced8ff" stroke="none" d="M109 33c26 0 34 24 49 41 18 21 36 44 23 71l-9-2c9-22 0-38-18-55-14-13-15-28-32-34-12-5-24 1-28 9l-10-4c4-11 13-23 25-26Z"/>
+      <path fill="#9eb1fd" d="M140 142c16-10 35-13 55-5l22-10-5 12 19-4c4-1 6 2 3 6l-16 24c-13 22-36 30-64 25-28-4-43-23-45-42 10 1 22-1 31-6Z"/>
+      <path fill="#647ad0" d="M158 153c17-9 36-8 49-1-7 15-25 24-42 23" stroke-width="5"/>
+      <path d="M173 160c6 0 13-1 19-4" fill="none" stroke="#cad6ff" stroke-width="3.5"/>
+      <path fill="#fffcf4" d="m63 147 45 8 18 22-8 45-66-12Z"/>
+      <path d="m108 156-4 17 22 4m-51 5 29 5m-31 7 21 4" fill="none" stroke-width="3.5"/>
+      <path fill="#eef0fc" d="M77 77c-10 1-20 8-24 17l8 15 11-9 17-10Z"/>
+      <path fill="#121317" d="M56 90c-8 5-11 17-5 25 3 4 8 6 12 4-4-4-5-7-2-12 1-6-1-12-5-17Z" stroke-width="4"/>
+      <path fill="#b4c3ff" d="M57 114q4-6 9 0l13 49-22-43q-2-4 0-6Z" stroke-width="3.5"/>
+      <circle cx="61" cy="117" r="2" fill="#121317" stroke="none"/>
+      <path d="M59 117c-13-7-30-3-34 10-5 17 20 32 14 48-2 5-6 9-13 10m56-11 7-5m3 9 7-5" fill="none" stroke="#586dc3" stroke-width="4"/>
+      <circle cx="80" cy="66" r="5.4" fill="#121317" stroke="none"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,245 @@
+%-------------------------
+% Resume in LaTeX
+% Jordan Lee
+%-------------------------
+
+\documentclass[letterpaper,11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{latexsym}
+\usepackage[empty]{fullpage}
+\usepackage{titlesec}
+\usepackage{marvosym}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage{verbatim}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\usepackage[english]{babel}
+\usepackage{tabularx}
+\usepackage{fontawesome5}
+\usepackage{multicol}
+\setlength{\multicolsep}{-3.0pt}
+\setlength{\columnsep}{-1pt}
+\input{glyphtounicode}
+\usepackage{tikz}
+\usepackage{graphicx}
+\usepackage{qrcode}
+
+%----------HYPERLINK ICON----------
+\newcommand{\ExternalLink}{%
+    \tikz[x=1.2ex, y=1.2ex, baseline=-0.05ex]{%
+        \begin{scope}[x=1ex, y=1ex]
+            \clip (-0.1,-0.1)
+                --++ (-0, 1.2)
+                --++ (0.6, 0)
+                --++ (0, -0.6)
+                --++ (0.6, 0)
+                --++ (0, -1);
+        \path[draw, line width = 0.5, rounded corners=0.5] (0,0) rectangle (1,1);
+        \end{scope}
+        \path[draw, line width = 0.5] (0.5, 0.5) -- (1, 1);
+        \path[draw, line width = 0.5] (0.6, 1) -- (1, 1) -- (1, 0.6);
+        }
+    }
+
+\pagestyle{fancy}
+\fancyhf{} % clear all header and footer fields
+\fancyfoot{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% Adjust margins
+\usepackage[left=0.5in,right=0.5in,top=0.25in,bottom=0.3in]{geometry}
+
+\urlstyle{same}
+
+\raggedbottom
+\raggedright
+\setlength{\tabcolsep}{0in}
+
+% Sections formatting
+\titleformat{\section}{
+  \raggedright\Large\bfseries
+}{}{0em}{}[\color{black}\titlerule]
+\titlespacing*{\section}{0pt}{6pt}{4pt}
+
+% Ensure that generate pdf is machine readable/ATS parsable
+\pdfgentounicode=1
+
+%-------------------------
+% Custom commands
+\newcommand{\resumeItem}[1]{
+  \item\small{
+    {#1 \vspace{-2pt}}
+  }
+}
+
+\newcommand{\classesList}[4]{
+    \item\small{
+        {#1 #2 #3 #4 \vspace{-2pt}}
+  }
+}
+
+\newcommand{\resumeSubheading}[4]{
+  \vspace{-2pt}\item
+    \begin{tabular*}{1.0\textwidth}[t]{l@{\extracolsep{\fill}}r}
+      \textbf{#1} & \textit{\small #2} \\
+      \textit{\small#3} & \textbf{\small #4} \\
+    \end{tabular*}\vspace{-7pt}
+}
+
+\newcommand{\resumeSubSubheading}[2]{
+    \item
+    \begin{tabular*}{1.0\textwidth}{l@{\extracolsep{\fill}}r}
+      \textit{\small#1} & \textbf{\small #2} \\
+    \end{tabular*}\vspace{-7pt}
+}
+
+\newcommand{\resumeProjectHeading}[2]{
+    \item
+    \begin{tabular*}{1.0\textwidth}{l@{\extracolsep{\fill}}r}
+      \small#1 & \textbf{\small #2}\\
+    \end{tabular*}\vspace{-7pt}
+}
+
+\newcommand{\resumeSubItem}[1]{\resumeItem{#1}\vspace{-4pt}}
+
+\renewcommand\labelitemi{$\vcenter{\hbox{\tiny$\bullet$}}$}
+\renewcommand\labelitemii{$\vcenter{\hbox{\tiny$\bullet$}}$}
+
+\newcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=0.0in, label={}]}
+\newcommand{\resumeSubHeadingListEnd}{\end{itemize}}
+\newcommand{\resumeItemListStart}{\begin{itemize}[itemsep=1pt]}
+\newcommand{\resumeItemListEnd}{\end{itemize}\vspace{-3pt}}
+
+%-------------------------------------------
+%%%%%%  RESUME STARTS HERE  %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% Uniform leading compression so spacing reads evenly while fitting one page
+\linespread{0.9}
+
+\begin{document}
+
+%----------HEADING----------
+\vspace*{-22pt}
+\begin{center}
+    {\huge \scshape Jordan Lee} \\ \vspace{1pt}
+    \small
+    \raisebox{-0.1\height}\faMapMarker\ Lakeview, OR $\bullet$
+    \raisebox{-0.1\height}\faPhone\ (541) 555-0142 $\bullet$
+    \href{mailto:jordan.lee@example.com}{\raisebox{-0.2\height}\faEnvelope\ \underline{jordan.lee@example.com}} \\ \vspace{1pt}
+    \small
+    \href{https://www.linkedin.com/in/example/}{\raisebox{-0.2\height}\faLinkedin\ \underline{www.linkedin.com/in/example/}} $|$
+    \href{https://www.github.com/example}{\raisebox{-0.2\height}\faGithub\ \underline{\smash{www.github.com/example}}} $|$
+    \href{https://example.com/}{\raisebox{-0.2\height}\faGlobe\ \underline{example.com/}}
+    \vspace{-9pt}
+\end{center}
+
+\vspace{3pt}
+\linespread{0.9}
+\pdfliteral direct {q 1 0 0 1 0 -4 cm}
+
+
+%-----------EDUCATION-----------
+\section{Education}
+  \resumeSubHeadingListStart
+    \resumeSubheading
+      {Lakeview State University}{Lakeview, OR}
+      {B.S. Computer Science \textbar{} GPA: 3.71}{Expected June 2029}
+      \resumeItemListStart
+        \resumeItem{Dean's List, Fall 2025; North Shore Computing Scholarship and Lakeview Access Scholarship.}
+      \resumeItemListEnd
+  \resumeSubHeadingListEnd
+
+%-----------EXPERIENCE-----------
+\section{Experience}
+  \resumeSubHeadingListStart
+
+    %-----------Cedar Ridge Labs-----------
+    \resumeSubheading
+      {Cedar Ridge Labs}{Lakeview, OR}
+      {Software Engineer}{February 2026 to October 2026}
+      \resumeItemListStart
+        \resumeItem{Designed and engineered Dockworks, a sensor data gateway connecting field devices to a shared API, with reusable adapters and a release checklist for product, networking and deployment teams.}
+        \resumeItem{Conceived and built PipeSketch, a visual editor for sensor validation workflows with the Rill compiler and bytecode VM in Rust, compiled to WebAssembly, with round trip conversion between workflow diagrams and source files and cutting sample workflow creation from \textbf{34 to under 8 minutes}, backed by about \textbf{320} automated tests.}
+        \resumeItem{Built Beacon Queue, a job queue for sensor imports with scoped authorization, signed requests, worker isolation and audit logs, reducing unsafe execution risk by \textbf{24\%} in internal policy tests and setup from \textbf{22 to under 4 minutes} with a single binary.}
+        \resumeItem{Conducted adversarial security audits and drove remediation for access tokens, worker boundaries and release artifacts, establishing automated security validation and signed releases for \textbf{4} platform targets.}
+        \resumeItem{Developed an \textbf{18 page} operations console (OIDC and SAML SSO, RBAC, device topology, telemetry) and \textbf{5} monitoring tools across \textbf{12} deployments exposing \textbf{48} device endpoints, powering sensor monitoring demonstrations and integration tests for a regional utility client with repeatable installation and validation.}
+      \resumeItemListEnd
+
+    %-----------Campus Lantern-----------
+    \resumeSubheading
+      {Campus Lantern}{Lakeview, OR}
+      {Founder}{June 2026 to Present}
+      \resumeItemListStart
+        \resumeItem{Founded and built an equipment lending platform for campus clubs across web, iOS and Android, with reservations, pickup reminders and an inventory search on one shared backend.}
+        \resumeItem{Launched on web with iOS TestFlight and Android test builds, with \textbf{2,430} passing automated tests in launch readiness; generated \textbf{46} waitlist registrations from \textbf{310+} clicks following a Lakeview Demo Night pitch.}
+        \resumeItem{Designed a centralized PostgreSQL backend with granular authorization, student email verification and inventory moderation, running on \textbf{3} self managed servers with containers, private Git hosting, nightly backups and documented recovery drills.}
+        \resumeItem{Designed and implemented a ranking algorithm that prioritizes available equipment by pickup location and item category and excludes items flagged for maintenance.}
+        \resumeItem{Engineered Lantern Sync, an end to end encrypted inventory export shared between web, iOS and Android check in stations using a short pairing code.}
+      \resumeItemListEnd
+
+  \resumeSubHeadingListEnd
+
+%-----------PROJECTS-----------
+\vspace{-6pt}
+\section{Projects}
+    \resumeSubHeadingListStart
+
+      \item
+      \begin{tabular*}{1.0\textwidth}{l@{\extracolsep{\fill}}r}
+        \textbf{Task Harbor \textbar{} Local Automation Toolkit} & \textbf{\small January 2026 to Present}\\
+      \end{tabular*}\\[-1pt]
+      {\small\emph{Local Automation Toolkit}}\vspace{-7pt}
+          \resumeItemListStart
+            \resumeItem{Designed and built a local automation toolkit for recurring document and file tasks, integrating \textbf{32+} commands across a browser extension, a desktop app and a command line interface, with scheduled jobs, progress reporting and retries after interruptions.}
+            \resumeItem{Engineered a searchable index of \textbf{620+} meeting notes and issue summaries across \textbf{3} source folders, using Qdrant vector retrieval, hybrid search, semantic reranking and incremental indexing.}
+            \resumeItem{Shipped Harbor Desktop for Windows and macOS with authenticated terminal and file access, supervised execution and SSO, and built an ESP32-S3 dictation shortcut with wake word detection and \textbf{2 to 4 seconds} to first audio.}
+          \resumeItemListEnd
+
+      \item
+      \begin{tabular*}{1.0\textwidth}{l@{\extracolsep{\fill}}r}
+        \textbf{TrailWatch Maps \textbar{} Trail Conditions \& Route Planning} & \textbf{\small November 2026}\\
+      \end{tabular*}\\[-1pt]
+      {\small\emph{Ridge Code Sprint 2026 \textbar{} Mapping Award}}\vspace{-7pt}
+          \resumeItemListStart
+            \resumeItem{Designed and built a park conditions map combining elevation rasters, GeoTIFF imagery and ranger reports, with a web dashboard and native SwiftUI app for field reporting.}
+            \resumeItem{Implemented graph routing over OpenStreetMap data that excludes closed trails and returns partial routes when condition reports are missing; deployed the backend on Vultr.}
+          \resumeItemListEnd
+
+    \resumeSubHeadingListEnd
+
+%-----------AWARDS-----------
+\vspace{-6pt}
+\section{Awards \& Honors}
+ \begin{itemize}[leftmargin=0.15in, label={}]
+    \small{\item{
+     \textbf{Workshop Jam 2026}{: Learning Tools Award (LabPad)} \\
+     \textbf{Civic Build Day 2026}{: Runner up, Community Care Track (VisitLog)} \\
+     \textbf{Lakeview Demo Series}{: Demo Showcase Selection (VisitLog)} \\
+    }}
+ \end{itemize}
+ \vspace{-10pt}
+
+%-----------TECHNICAL SKILLS-----------
+\section{Technical Skills}
+ \begin{itemize}[leftmargin=0.15in, label={}]
+    \small{\item{
+     \textbf{Languages}{: Python, Rust, TypeScript, JavaScript, C, C++, Swift, Kotlin, Go, SQL, Bash} \\
+     \textbf{Frameworks \& Development}{: React, Next.js, Vue, Node.js, FastAPI, Axum, SwiftUI, Jetpack Compose, Electron} \\
+     \textbf{Systems \& Infrastructure}{: Linux, Docker, Git, CI/CD, libp2p, WebAssembly, PostgreSQL, Supabase, Qdrant, Cloudflare, Vultr} \\
+     \textbf{Search \& Access Control}{: MCP, semantic retrieval, OAuth 2.0, OIDC, SAML, RBAC} \\
+    }}
+ \end{itemize}
+ \vspace{-2pt}
+
+%-----------CO-OP AVAILABILITY-----------
+\begin{center}
+    \small \textbf{Available for Co-op: Fall 2027}
+\end{center}
+\pdfliteral direct {Q}
+
+%-------------------------------------------
+\end{document}

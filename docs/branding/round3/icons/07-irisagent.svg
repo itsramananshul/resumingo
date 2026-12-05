@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Iris Agent app icon</title>
+  <desc id="desc">A winged courier with a rainbow scarf tucks a resume into an envelope.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="4" width="248" height="248" rx="56" fill="#eae4ff"/>
+    <g stroke="#32264c" stroke-width="8">
+      <path fill="#fff7ec" d="M79 105Q47 98 28 67c-4-7 1-11 8-10q38 3 57 32Z"/>
+      <path fill="#b5a3f2" d="M64 124c-2-38 23-64 64-64s66 26 64 64l-21 26H85Z"/>
+      <path fill="#fff7ec" d="M158 90q38-10 65-38c5-6 11-4 10 4q-4 51-55 62l-24-7Z"/>
+      <path fill="#fac18e" d="M69 126q30 1 50-18 29 23 68 13c7 36-15 63-58 63-40 0-65-24-60-58Z"/>
+      <path fill="#ef899f" d="M70 163q59 26 112-2l13 15q-53 41-132 9Z"/>
+      <path d="M99 137h0m54 0h0" fill="none" stroke-width="12"/>
+    </g>
+    <path d="M119 148q8 7 15 0" fill="none" stroke="#32264c" stroke-width="6"/>
+    <path d="M78 176q57 20 102-6" fill="none" stroke="#ffe29b" stroke-width="7"/>
+  </g>
+</svg>

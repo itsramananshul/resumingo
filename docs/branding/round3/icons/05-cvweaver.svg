@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">CV Weaver app icon</title>
+  <desc id="desc">A rosy jumping spider winds thread around a trimmed resume.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="4" width="248" height="248" rx="56" fill="#47233e"/>
+    <path d="m79 114-24-23-23 4m42 37-31-12-21 14m57 17-29 5-20 19m62-8-22 20-4 16m111-89 24-23 23 4m-42 37 31-12 21 14m-57 17 29 5 20 19m-62-8 22 20 4 16" fill="none" stroke="#f291a4" stroke-width="11"/>
+    <path fill="#d16e8d" d="M94 108c-8-24 5-48 34-48s42 24 34 48Z"/>
+    <path fill="#f291a4" d="M71 135c0-31 22-48 57-48s57 17 57 48-23 48-57 48-57-17-57-48Z"/>
+    <ellipse cx="107" cy="128" rx="14" ry="17" fill="#42243e"/>
+    <ellipse cx="149" cy="128" rx="14" ry="17" fill="#42243e"/>
+    <path d="M104 123h0m42 0h0" stroke="#fff6eb" stroke-width="8"/>
+    <path d="M122 150q6 6 12 0" fill="none" stroke="#42243e" stroke-width="5"/>
+    <path fill="#fff6eb" stroke="#47233e" stroke-width="8" d="M106 166h33l14 14v20h-47q-6 0-6-6v-22q0-6 6-6Z"/>
+    <path d="M113 185h22" stroke="#bb5878" stroke-width="7"/>
+  </g>
+</svg>

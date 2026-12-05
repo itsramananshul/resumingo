@@ -1,0 +1,38 @@
+TEST FIXTURE. This posting is written for Resumingo's acceptance tests. It is not a real Total Quality Logistics posting; it mirrors the requirements the app's tests expect so a full tailoring run can be exercised end to end.
+
+Software Development Intern
+
+Total Quality Logistics (TQL)
+Lakeview, OR (sample posting location)
+Onsite
+
+About TQL
+Total Quality Logistics is one of the largest freight brokerage firms in North America. Our technology teams build the platforms that move freight, connect carriers and shippers, and keep our customers moving. We are looking for a Software Development Intern to join our Lakeview headquarters for the upcoming internship session.
+
+What you will do
+- Write and maintain code in C# and .NET with an Angular front end.
+- Build and support REST APIs and services that read and write JSON and XML.
+- Work with SQL Server for data access and Azure for hosting and monitoring.
+- Help automate infrastructure with Terraform, Docker and Kubernetes.
+- Use Bitbucket, Jenkins, ServiceNow and GitHub as part of the day to day delivery workflow.
+- Write test strategy, test cases and test scripts from user stories.
+- Perform UI testing and API testing, and build automation test frameworks.
+- Support mobile application testing and desktop application testing.
+- Debug and troubleshoot defects across the stack and communicate fixes clearly.
+
+What we are looking for
+- Pursuing a Bachelor's degree in Computer Science, Computer Engineering, Information Systems, or a related field.
+- Graduation between December 2027 and May 2028.
+- Coursework or project experience with C#, .NET, Angular, SQL Server, SQL and Azure.
+- Familiarity with REST APIs, JSON and XML.
+- Exposure to Docker, Kubernetes, Terraform, Bitbucket, Jenkins, ServiceNow and GitHub.
+- Understanding of Agile and Scrum and how a team works in sprints.
+- Strong debugging and troubleshooting skills.
+- Solid teamwork, collaboration, communication and planning.
+
+Nice to have
+- Experience writing automated tests for UI and API layers.
+- Exposure to mobile and desktop application testing.
+
+Work authorization
+This position does not offer visa sponsorship. Applicants must be authorized to work in the United States on a full time basis.

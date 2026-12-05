@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">OpenBobbin app icon</title>
+  <desc id="desc">A smiling spool of periwinkle thread stitches the corner of a resume.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="4" width="248" height="248" rx="56" fill="#121317"/>
+    <path d="M170 154q53 5 41 39-12 28-61 6" stroke="#9eb1fd" stroke-width="13" fill="none"/>
+    <path fill="#9eb1fd" d="M71 70h96q-15 55 0 112H71q15-57 0-112Z"/>
+    <rect x="51" y="61" width="136" height="26" rx="13" fill="#e9edff"/>
+    <rect x="51" y="169" width="136" height="26" rx="13" fill="#e9edff"/>
+    <path d="M94 120h0m50 0h0m-34 17q9 12 18 0" fill="none" stroke="#121317" stroke-width="10"/>
+  </g>
+</svg>

@@ -1,0 +1,148 @@
+{
+  "name": "resumingo",
+  "version": "0.1.0",
+  "private": true,
+  "author": "Anshul Raman",
+  "license": "BUSL-1.1",
+  "description": "Local LaTeX resume tailoring workspace",
+  "main": "out/main/index.js",
+  "bin": {
+    "resumingo": "src/server/resumingo.cjs"
+  },
+  "files": [
+    "out/main",
+    "out/renderer",
+    "out/third-party-notices.json",
+    "src/server/*.cjs",
+    "package",
+    "mock",
+    "resources/whisper/cpu",
+    "resources/test-audio",
+    "docs/WEB.md",
+    "COMMERCIAL.md"
+  ],
+  "scripts": {
+    "predev": "node scripts/third-party-notices.mjs",
+    "dev": "electron-vite dev",
+    "prebuild": "node scripts/third-party-notices.mjs",
+    "build": "electron-vite build",
+    "web": "node src/server/resumingo.cjs",
+    "pretest": "node scripts/third-party-notices.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "dist": "npm run build && electron-builder --win nsis",
+    "postinstall": "node src/server/install-electron.cjs",
+    "prepack": "npm run build"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "build": {
+    "appId": "com.resumingo.desktop",
+    "productName": "Resumingo",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "out/**",
+      "!**/*.map"
+    ],
+    "extraResources": [
+      "LICENSE",
+      "COMMERCIAL.md",
+      {
+        "from": "build",
+        "to": "build",
+        "filter": [
+          "icon.ico",
+          "icon.png",
+          "icon@2x.png"
+        ]
+      },
+      {
+        "from": "package",
+        "to": "package"
+      },
+      {
+        "from": "mock",
+        "to": "mock"
+      },
+      {
+        "from": "resources/whisper/cpu",
+        "to": "whisper/cpu"
+      },
+      {
+        "from": "resources/test-audio",
+        "to": "test-audio"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "build/icon.png"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "license": "LICENSE",
+      "artifactName": "Resumingo Setup ${version}.exe",
+      "installerIcon": "build/icon.ico",
+      "shortcutName": "Resumingo",
+      "uninstallDisplayName": "Resumingo"
+    }
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "5.2.8",
+    "@fontsource-variable/jetbrains-mono": "5.2.8",
+    "@monaco-editor/react": "4.7.0",
+    "@radix-ui/react-dialog": "1.1.23",
+    "@radix-ui/react-dropdown-menu": "2.1.25",
+    "@radix-ui/react-popover": "1.1.23",
+    "@radix-ui/react-scroll-area": "1.2.18",
+    "@radix-ui/react-select": "2.2.6",
+    "@radix-ui/react-separator": "1.1.16",
+    "@radix-ui/react-slider": "1.3.6",
+    "@radix-ui/react-switch": "1.2.6",
+    "@radix-ui/react-tabs": "1.1.22",
+    "@radix-ui/react-toast": "1.2.24",
+    "@radix-ui/react-tooltip": "1.2.16",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "cross-spawn": "7.1.2",
+    "diff": "8.0.4",
+    "framer-motion": "12.43.0",
+    "lucide-react": "0.468.0",
+    "mammoth": "1.11.0",
+    "monaco-editor": "0.52.2",
+    "pdfjs-dist": "5.4.624",
+    "react": "19.1.10",
+    "react-dom": "19.1.10",
+    "tailwind-merge": "2.6.0",
+    "tree-kill": "1.2.2",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/cross-spawn": "6.0.6",
+    "@types/node": "24.10.13",
+    "@types/react": "19.1.17",
+    "@types/react-dom": "19.1.11",
+    "@types/ws": "8.18.2",
+    "@vitejs/plugin-react": "4.7.0",
+    "autoprefixer": "10.4.27",
+    "electron": "42.11.18",
+    "electron-builder": "26.18.1",
+    "electron-vite": "4.0.1",
+    "postcss": "8.5.34",
+    "tailwindcss": "3.4.19",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "4.1.12"
+  }
+}

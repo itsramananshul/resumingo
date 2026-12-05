@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Vitakite mascot</title>
+  <desc id="desc">A smiling kite made from a folded resume flies on a thread with ribbon ties.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#192747" stroke-width="6">
+      <path d="M133 163c-30 20-21 52 7 60 23 7 42-15 60-3 5 3 8 9 8 15" fill="none"/>
+      <path fill="#f4bf5a" d="m113 185-16-5-2 16 17-1 16 9 5-16Zm60 37 11-13 9 11-13 7-8 12-11-10Z" stroke-width="4.5"/>
+      <path fill="#f6ebd1" d="M116 26 61 107l72 65 59-80Z"/>
+      <path fill="#7ea3f7" d="m116 26 10 74 66-8Z"/>
+      <path fill="#4a73d4" d="m126 100 7 72 59-80Z"/>
+      <path d="m79 87 29-4m-22-7 19-3" fill="none" stroke="#63719c" stroke-width="4"/>
+      <path d="M103 110h0m46-5h0" fill="none" stroke-width="10"/>
+      <path d="M118 125q9 10 17-3" fill="none" stroke-width="4"/>
+      <path d="m36 98-14 8m18 22-11 10m180-56 17-6m-18 32 15-3" fill="none" stroke="#63719c" stroke-width="4.5"/>
+    </g>
+  </g>
+</svg>

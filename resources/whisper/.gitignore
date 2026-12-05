@@ -1,0 +1,4 @@
+# Local dev/test models are never bundled with the app.
+# The Doctor screen downloads models at runtime; CI/dev fetch them with
+# scripts/fetch-dev-model.mjs.
+dev-models/

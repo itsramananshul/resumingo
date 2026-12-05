@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">CV Finch app icon</title>
+  <desc id="desc">A teal finch delivers a folded resume in its golden beak.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="4" width="248" height="248" rx="56" fill="#d0efe0"/>
+    <g stroke="#153635" stroke-width="8">
+      <path fill="#378d83" d="m70 152-43-23q-6 31 39 47Z"/>
+      <path fill="#6bc2a7" d="M52 151c0-26 19-42 39-53 11-7 18-37 48-37 32 0 49 25 48 54-2 47-27 75-77 75-35 0-57-13-58-39Z"/>
+      <path fill="#ecfae9" stroke="none" d="M137 118q16-12 40-6c-2 41-24 64-65 70q-3-41 25-64Z"/>
+      <path fill="#378d83" stroke="none" d="M69 146q27-22 52-8-6 26-39 29Z"/>
+      <path fill="#fffbec" d="m183 119 34 3 11 13-2 31-46-4Z"/>
+      <path fill="#ecb04d" d="m178 100 30 14-30 13-8-12Z"/>
+      <path d="M144 100h0" fill="none" stroke-width="14"/>
+    </g>
+  </g>
+</svg>

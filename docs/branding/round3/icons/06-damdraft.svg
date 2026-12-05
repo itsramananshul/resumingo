@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Damdraft app icon</title>
+  <desc id="desc">A beaver with a paddle tail holds a one-page resume it helped shape.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="4" width="248" height="248" rx="56" fill="#dce9cb"/>
+    <path fill="#89543f" stroke="#412b24" stroke-width="8" d="M151 171q63-31 76-4 14 33-54 40Z"/>
+    <path d="m189 158 21 29" fill="none" stroke="#654031" stroke-width="8"/>
+    <path fill="#bd7654" stroke="#412b24" stroke-width="8" d="M63 94c-20-16-9-41 11-40 10 0 17 6 22 14 18-8 45-8 64 0 5-8 12-14 22-14 20-1 31 24 11 40 5 12 7 24 6 39-1 33-26 51-71 51s-70-18-71-51c-1-15 1-27 6-39Z"/>
+    <path fill="#f1bc8b" d="M82 143c0-20 18-27 35-21 8 3 14 3 22 0 17-6 35 1 35 21 0 20-21 31-46 31s-46-11-46-31Z"/>
+    <path d="M98 113h0m60 0h0" stroke="#412b24" stroke-width="13"/>
+    <path d="M116 130h24l-12 11Z" fill="#412b24" stroke="#412b24" stroke-width="5"/>
+    <path fill="#fff7e4" stroke="#412b24" stroke-width="5" d="M113 146h30v16q0 6-6 6h-18q-6 0-6-6Z"/>
+    <path d="M128 148v17" stroke="#412b24" stroke-width="4"/>
+  </g>
+</svg>

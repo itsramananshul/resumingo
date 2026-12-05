@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">CV Weaver mascot</title>
+  <desc id="desc">A rosy jumping spider winds thread around a trimmed resume.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#42243e" stroke-width="6">
+      <path d="M77 113 54 88 31 92m44 38-33-12-24 15m59 12-31 8-20 20m65-14-27 24-5 22m120-92 23-25 23 4m-44 38 33-12 24 15m-59 12 31 8 20 20m-65-14 27 24 5 22" fill="none" stroke-width="9"/>
+      <path fill="#bb5878" d="M89 108c-8-23 5-56 39-57 33-1 49 30 39 57Z"/>
+      <path fill="#f291a4" d="M74 133c0-29 23-46 54-46s54 17 54 46c0 28-24 47-54 47s-54-19-54-47Z"/>
+      <path fill="#fff6eb" d="M95 171h51l17 17v28a7 7 0 0 1-7 7H95a7 7 0 0 1-7-7v-38a7 7 0 0 1 7-7Z" transform="rotate(-8 128 191)"/>
+      <path d="M104 187h38m-40 13h28" fill="none" stroke-width="4" transform="rotate(-8 128 191)"/>
+      <path d="M107 166q-16 4-17 16m59-16q12 0 18 12" fill="none"/>
+      <path d="M160 193q-33 32-68 13m68-4q-31 30-67 15" fill="none" stroke="#bb5878" stroke-width="4"/>
+    </g>
+    <g fill="#42243e">
+      <ellipse cx="109" cy="127" rx="13" ry="16"/>
+      <ellipse cx="147" cy="127" rx="13" ry="16"/>
+      <circle cx="90" cy="118" r="4"/>
+      <circle cx="166" cy="118" r="4"/>
+    </g>
+    <g fill="#fff6eb">
+      <circle cx="106" cy="122" r="4"/>
+      <circle cx="144" cy="122" r="4"/>
+    </g>
+    <path d="M123 145q5 5 10 0" fill="none" stroke="#42243e" stroke-width="3.5"/>
+  </g>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Vitagami app icon</title>
+  <desc id="desc">An origami fox folded from a single resume sheet.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="4" width="248" height="248" rx="56" fill="#ffdfac"/>
+    <g stroke="#351d21" stroke-width="8">
+      <path fill="#f58152" d="m46 58 56 33h52l56-33-5 83-18 28-59 39-59-39-18-28Z"/>
+      <path fill="#ffc590" stroke="none" d="m56 76 33 24-30 24Zm144 0-33 24 30 24Z"/>
+      <path fill="#fff1d8" d="m69 169 28-30 31 30 31-30 28 30-59 39Z"/>
+      <path fill="none" d="M85 128q7-8 14 0m58 0q7-8 14 0"/>
+      <path fill="#351d21" d="M121 171h14l-7 10Z" stroke-width="6"/>
+    </g>
+  </g>
+</svg>

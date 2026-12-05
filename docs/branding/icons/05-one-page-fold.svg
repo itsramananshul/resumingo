@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="One crisp cream page with a single periwinkle folded corner, ahead of two ghost pages">
+  <defs>
+    <linearGradient id="base" x1="140" y1="40" x2="900" y2="1000" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1e304f"/>
+      <stop offset="0.55" stop-color="#111f36"/>
+      <stop offset="1" stop-color="#0a1425"/>
+    </linearGradient>
+    <radialGradient id="toplight" cx="300" cy="20" r="780" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#eaf2ff" stop-opacity="0.12"/>
+      <stop offset="0.55" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="paper" x1="360" y1="240" x2="720" y2="800" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fcf7ec"/>
+      <stop offset="0.6" stop-color="#f1e7d4"/>
+      <stop offset="1" stop-color="#ddceb4"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="590" y1="230" x2="740" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#c8d3ff"/>
+      <stop offset="0.6" stop-color="#9eb1fd"/>
+      <stop offset="1" stop-color="#7d91ee"/>
+    </linearGradient>
+    <filter id="lift" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="26" stdDeviation="28" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <rect x="26" y="26" width="972" height="972" rx="232" fill="url(#base)"/>
+  <rect x="26" y="26" width="972" height="972" rx="232" fill="url(#toplight)"/>
+  <rect x="274" y="178" width="400" height="556" rx="46" fill="#2b3c5b" opacity="0.55"/>
+  <rect x="304" y="200" width="400" height="556" rx="46" fill="#334666" opacity="0.7"/>
+  <g filter="url(#lift)">
+    <path d="M336 270 Q336 222 384 222 H586 L736 372 V754 Q736 802 688 802 H384 Q336 802 336 754 Z" fill="url(#paper)"/>
+  </g>
+  <path d="M586 222 L736 372 H636 Q586 372 586 322 Z" fill="url(#fold)"/>
+  <path d="M586 222 L736 372 H636 Q586 372 586 322 Z" fill="none" stroke="#ffffff" stroke-opacity="0.28" stroke-width="3"/>
+  <path d="M336 270 Q336 222 384 222 H586" fill="none" stroke="#ffffff" stroke-opacity="0.5" stroke-width="3"/>
+  <rect x="27" y="27" width="970" height="970" rx="231" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="2"/>
+</svg>

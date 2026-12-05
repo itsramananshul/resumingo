@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Damdraft mascot</title>
+  <desc id="desc">A beaver with a paddle tail holds a one-page resume it helped shape.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#412b24" stroke-width="6">
+      <path fill="#89543f" d="M149 186c12-18 63-31 79-18 13 10 9 32-5 41-22 14-57 13-78 0Z"/>
+      <path d="m173 179 31 34m-9-41 24 27m-62 2 55-29m-37 43 53-31" fill="none" stroke="#654031" stroke-width="3.5"/>
+      <path fill="#bd7654" d="M73 136c-19 7-30 30-25 56 5 22 29 30 68 30s65-13 69-35c5-27-8-46-32-52Z"/>
+      <path fill="#bd7654" d="M68 89c-16-6-20-26-8-37s30-7 38 6c9-4 20-6 31-6 10 0 18 1 26 4 8-14 27-17 38-5 10 12 6 29-9 35 8 34-14 64-57 64-42 0-65-22-59-61Z"/>
+      <path d="M69 69q5-6 11 0m92 0q6-6 11 0" fill="none" stroke="#7d4a37" stroke-width="5"/>
+      <path fill="#f1bc8b" stroke="none" d="M91 122c0-13 14-19 27-14 8 3 11 3 19 0 14-5 27 1 27 14 0 15-16 23-36 23s-37-8-37-23Z"/>
+      <path d="M105 96h0m46 0h0" stroke-width="10"/>
+      <path fill="#412b24" d="M119 111h18l-9 7Z" stroke-width="4"/>
+      <path fill="#fff7e4" d="M118 126h20v12a4 4 0 0 1-4 4h-12a4 4 0 0 1-4-4Z" stroke-width="3"/>
+      <path d="M128 127v14" stroke-width="2.5"/>
+      <path fill="#fffbec" d="M91 151h47l17 17v42H91a7 7 0 0 1-7-7v-45a7 7 0 0 1 7-7Z" transform="rotate(8 120 180)"/>
+      <path d="M138 151v17h16m-54 3h21m-21 12h35m-35 11h25" fill="none" stroke-width="4" transform="rotate(8 120 180)"/>
+      <path fill="#bd7654" d="M68 161q-13 7-6 19 5 7 15 4l16-6q6-4 2-10-4-6-13-3Zm92 16q12 1 9 13-2 9-11 9l-16-3q-7-2-7-9 0-7 8-7Z" stroke-width="5"/>
+    </g>
+  </g>
+</svg>

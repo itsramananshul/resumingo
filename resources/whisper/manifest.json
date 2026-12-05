@@ -1,0 +1,56 @@
+{
+  "version": "1.9.6",
+  "releaseTag": "b5907",
+  "fetchedAt": "2026-12-04T22:22:17.079Z",
+  "builds": {
+    "cpu": {
+      "sourceAsset": "whisper-bin-x64.zip",
+      "whisperCliSha256": "5d6dfed3346283b7deda6059540903c9fcffb438bdb9691dbbef8703215e74ab",
+      "files": [
+        "ggml-base.dll",
+        "ggml-cpu-alderlake.dll",
+        "ggml-cpu-cannonlake.dll",
+        "ggml-cpu-cascadelake.dll",
+        "ggml-cpu-haswell.dll",
+        "ggml-cpu-icelake.dll",
+        "ggml-cpu-sandybridge.dll",
+        "ggml-cpu-skylakex.dll",
+        "ggml-cpu-sse42.dll",
+        "ggml-cpu-x64.dll",
+        "ggml.dll",
+        "llama.dll",
+        "whisper-cli.exe",
+        "whisper.dll"
+      ]
+    },
+    "gpu": {
+      "backend": "cuda",
+      "cuda": "12.4.0",
+      "sourceAsset": "whisper-bin-win-cuda-12.4.0-x64.zip",
+      "whisperCliSha256": "93c50a282a7d332d4f832d37333f9dbdf3c8e9291ba1c1029a37ead035961e0c",
+      "files": [
+        "cublas64_12.dll",
+        "cublasLt64_12.dll",
+        "cudart64_12.dll",
+        "ggml-base.dll",
+        "ggml-cpu-alderlake.dll",
+        "ggml-cpu-cannonlake.dll",
+        "ggml-cpu-cascadelake.dll",
+        "ggml-cpu-haswell.dll",
+        "ggml-cpu-icelake.dll",
+        "ggml-cpu-sandybridge.dll",
+        "ggml-cpu-skylakex.dll",
+        "ggml-cpu-sse42.dll",
+        "ggml-cpu-x64.dll",
+        "ggml-cuda.dll",
+        "ggml.dll",
+        "llama.dll",
+        "nvblas64_12.dll",
+        "nvrtc-builtins64_124.dll",
+        "nvrtc64_120_0.dll",
+        "whisper-cli.exe",
+        "whisper.dll"
+      ]
+    }
+  }
+}

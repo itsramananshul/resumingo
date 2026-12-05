@@ -1,0 +1,31 @@
+{
+  "verdict": "changes_requested",
+  "issues": [
+    {
+      "id": "i1",
+      "severity": "major",
+      "category": "ats",
+      "location": "summary",
+      "problem": "The exact target title 'Software Development Intern' never appears anywhere, so the job title match stays Needs Work.",
+      "suggestion": "If the summary line rule is enabled, add a one line summary containing the exact title 'Software Development Intern', built only from approved facts. Otherwise leave summary null and accept the flag."
+    },
+    {
+      "id": "i2",
+      "severity": "major",
+      "category": "ats",
+      "location": "skills",
+      "problem": "The Technical Skills lines do not lead with the posting's testing cluster wording ('automated testing', 'debugging', 'troubleshooting') even though the candidate has strong test facts (O9, B5, A10, C3).",
+      "suggestion": "Add a Testing & Quality line at the top of the skills that names automated testing, debugging and troubleshooting, and keep REST APIs where it is."
+    },
+    {
+      "id": "i3",
+      "severity": "minor",
+      "category": "style",
+      "location": "experience[0].bullets[1]",
+      "problem": "The Beacon Queue bullet is overlong after adding the API route scale, and its final line will likely hold only one or two words.",
+      "suggestion": "Trim the API route clause so the bullet fills its last line at least halfway."
+    }
+  ],
+  "responses_to_previous": [],
+  "summary": "Strong start on testing and debugging. Two ATS misses remain (the exact title and the automated testing wording) and one long bullet needs tightening."
+}

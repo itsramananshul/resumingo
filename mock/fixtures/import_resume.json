@@ -1,0 +1,220 @@
+{
+  "header": {
+    "name": "Jordan Lee",
+    "contact_lines": [
+      "Lakeview, OR",
+      "jordan.lee@example.com | (541) 555-0142",
+      "linkedin.com/in/example | github.com/example | example.com"
+    ]
+  },
+  "footer_lines": ["Available for Co-op: Fall 2027"],
+  "base_body": {
+    "summary": null,
+    "education": {
+      "school": "Lakeview State University",
+      "location": "Lakeview, OR",
+      "degree_line": "B.S. Computer Science | GPA: 3.84",
+      "date": "Expected June 2029",
+      "bullets": [
+        {
+          "text": "Dean's List, Fall 2025; North Shore Computing Scholarship and Lakeview Access Scholarship.",
+          "facts": ["E3", "E4"]
+        }
+      ]
+    },
+    "experience": [
+      {
+        "org": "Cedar Ridge Labs",
+        "location": "Lakeview, OR",
+        "title": "Software Engineer",
+        "dates": "February 2026 to November 2026",
+        "bullets": [
+          {
+            "text": "Designed and engineered Dockworks, a sensor data gateway connecting field devices to a shared API, with reusable adapters and a release checklist for product, networking and deployment teams.",
+            "facts": ["O1", "O2"]
+          },
+          {
+            "text": "Conceived and built PipeSketch, a visual editor for sensor validation workflows with the Rill compiler and bytecode VM in Rust, compiled to WebAssembly, with round trip conversion between workflow diagrams and source files and cutting sample workflow creation from **34 to under 8 minutes**, backed by about **320** automated tests.",
+            "facts": ["O5", "O6", "O7", "O9"]
+          },
+          {
+            "text": "Built Beacon Queue, a job queue for sensor imports with scoped authorization, signed requests, worker isolation and audit logs, reducing unsafe execution risk by **29%** in internal policy tests and setup from **22 to under 4 minutes** with a single binary.",
+            "facts": ["O11", "O12", "O13"]
+          },
+          {
+            "text": "Conducted adversarial security audits and drove remediation for access tokens, worker boundaries and release artifacts, establishing automated security validation and signed releases for **4** platform targets.",
+            "facts": ["O15", "O16"]
+          },
+          {
+            "text": "Developed an **18 page** operations console (OIDC and SAML SSO, RBAC, device topology, telemetry) and **5** monitoring tools across **12** deployments exposing **48** device endpoints, powering sensor monitoring demonstrations and integration tests for a regional utility client with repeatable installation and validation.",
+            "facts": ["O17", "O19", "O21"]
+          }
+        ]
+      },
+      {
+        "org": "Campus Lantern",
+        "location": "Lakeview, OR",
+        "title": "Founder",
+        "dates": "June 2026 to Present",
+        "bullets": [
+          {
+            "text": "Founded and built an equipment lending platform for campus clubs across web, iOS and Android, with reservations, pickup reminders and an inventory search on one shared backend.",
+            "facts": ["B1"]
+          },
+          {
+            "text": "Launched on web with iOS TestFlight and Android test builds, with **2,430** passing automated tests in launch readiness; generated **46** waitlist registrations from **310+** clicks following a Lakeview Demo Night pitch.",
+            "facts": ["B4", "B5", "B6"]
+          },
+          {
+            "text": "Designed a centralized PostgreSQL backend with granular authorization, student email verification and inventory moderation, running on **3** self managed servers with containers, private Git hosting, nightly backups and documented recovery drills.",
+            "facts": ["B3", "B7", "B12"]
+          },
+          {
+            "text": "Designed and implemented a ranking algorithm that prioritizes available equipment by pickup location and item category and excludes items flagged for maintenance.",
+            "facts": ["B8"]
+          },
+          {
+            "text": "Engineered Lantern Sync, an end to end encrypted inventory export shared between web, iOS and Android check in stations using a short pairing code.",
+            "facts": ["B9"]
+          }
+        ]
+      }
+    ],
+    "projects": [
+      {
+        "name": "Task Harbor | Local Automation Toolkit",
+        "date": "January 2026 to Present",
+        "subtitle": "Local Automation Toolkit",
+        "bullets": [
+          {
+            "text": "Designed and built a local automation toolkit for recurring document and file tasks, integrating **32+** commands across a browser extension, a desktop app and a command line interface, with scheduled jobs, progress reporting and retries after interruptions.",
+            "facts": ["A1", "A2", "A3"]
+          },
+          {
+            "text": "Engineered a searchable index of **620+** meeting notes and issue summaries across **3** source folders, using Qdrant vector retrieval, hybrid search, semantic reranking and incremental indexing.",
+            "facts": ["A4", "A5"]
+          },
+          {
+            "text": "Shipped Harbor Desktop for Windows and macOS with authenticated terminal and file access, supervised execution and SSO, and built an ESP32-S3 dictation shortcut with wake word detection and **2 to 4 seconds** to first audio.",
+            "facts": ["A7", "A8"]
+          }
+        ]
+      },
+      {
+        "name": "TrailWatch Maps | Trail Conditions & Route Planning",
+        "date": "November 2026",
+        "subtitle": "Ridge Code Sprint 2026 | Mapping Award",
+        "bullets": [
+          {
+            "text": "Designed and built a park conditions map combining elevation rasters, GeoTIFF imagery and ranger reports, with a web dashboard and native SwiftUI app for field reporting.",
+            "facts": ["G1", "G2", "G3"]
+          },
+          {
+            "text": "Implemented graph routing over OpenStreetMap data that excludes closed trails and returns partial routes when condition reports are missing; deployed the backend on Vultr.",
+            "facts": ["G4", "G5"]
+          }
+        ]
+      }
+    ],
+    "awards": [
+      { "label": "Workshop Jam 2026", "text": "Learning Tools Award (LabPad)" },
+      { "label": "Civic Build Day 2026", "text": "Runner up, Community Care Track (VisitLog)" },
+      { "label": "Lakeview Demo Series", "text": "Demo Showcase Selection (VisitLog)" }
+    ],
+    "skills": [
+      { "label": "Languages", "items": "Python, Rust, TypeScript, JavaScript, C, C++, Swift, Kotlin, Go, SQL, Bash" },
+      { "label": "Frameworks & Development", "items": "React, Next.js, Vue, Node.js, FastAPI, Axum, SwiftUI, Jetpack Compose, Electron" },
+      { "label": "Systems & Infrastructure", "items": "Linux, Docker, Git, CI/CD, libp2p, WebAssembly, PostgreSQL, Supabase, Qdrant, Cloudflare, Vultr" },
+      { "label": "Search & Access Control", "items": "MCP, semantic retrieval, OAuth 2.0, OIDC, SAML, RBAC" }
+    ],
+    "notes": "Modified base resume: GPA 3.84, Cedar Ridge Labs end date November 2026, and Beacon Queue risk reduction 29%."
+  },
+  "identity": {
+    "name": "Jordan Lee",
+    "education": {
+      "school": "Lakeview State University",
+      "degree": "B.S. Computer Science",
+      "gpa": "3.84",
+      "graduation": "Expected June 2029"
+    },
+    "roles": [
+      { "org": "Cedar Ridge Labs", "title": "Software Engineer", "dates": "February 2026 to November 2026" },
+      { "org": "Campus Lantern", "title": "Founder", "dates": "June 2026 to Present" }
+    ]
+  },
+  "proposals": [
+    {
+      "id": "p_gpa",
+      "action": "update_identity",
+      "target": "identity.education.gpa",
+      "summary": "Update GPA to 3.84",
+      "before": "3.71",
+      "after": "3.84",
+      "fact": null,
+      "reason": "This resume prints GPA 3.84 on the education line.",
+      "confidence": "high",
+      "questions": []
+    },
+    {
+      "id": "p_cedar_ridge_dates",
+      "action": "update_identity",
+      "target": "identity.roles[0].dates",
+      "summary": "Update Cedar Ridge Labs end date to November 2026",
+      "before": "February 2026 to October 2026",
+      "after": "February 2026 to November 2026",
+      "fact": null,
+      "reason": "This resume shows the Cedar Ridge Labs role ending in November 2026.",
+      "confidence": "high",
+      "questions": []
+    },
+    {
+      "id": "p_o12",
+      "action": "update_fact",
+      "target": "fact:O12",
+      "summary": "Update Beacon Queue risk reduction from 24% to 29%",
+      "before": "Beacon Queue internal policy tests recorded a 24% reduction in unsafe tool execution.",
+      "after": "Beacon Queue internal policy tests recorded a 29% reduction in unsafe tool execution.",
+      "fact": {
+        "id_suggestion": "O12",
+        "section": "Cedar Ridge Labs",
+        "text": "Beacon Queue internal policy tests recorded a 29% reduction in unsafe tool execution.",
+        "numbers": ["29"],
+        "source": {
+          "type": "resume",
+          "ref": "resume_modified.pdf",
+          "quote": "reducing unsafe execution risk by **29%** in internal policy tests"
+        }
+      },
+      "reason": "The resume states 29% instead of 24%.",
+      "confidence": "high",
+      "questions": []
+    },
+    {
+      "id": "p_s5_archive",
+      "action": "archive_fact",
+      "target": "fact:S5",
+      "summary": "Archive the Reading Loop fact",
+      "before": "Reading Loop: reading list with 12 collections, daily reminders and audio previews.",
+      "after": null,
+      "fact": null,
+      "reason": "not on this resume",
+      "confidence": "low",
+      "questions": []
+    },
+    {
+      "id": "p_gpa_dup",
+      "action": "update_identity",
+      "target": "identity.education.gpa",
+      "summary": "Update GPA to 3.84 (duplicate)",
+      "before": "3.71",
+      "after": "3.84",
+      "fact": null,
+      "reason": "Same GPA change proposed twice by the model.",
+      "confidence": "high",
+      "questions": []
+    }
+  ],
+  "warnings": [
+    "The header contact lines use icon glyphs before the email and phone, which an ATS parser may read as stray symbols. The ATS safe export removes them."
+  ]
+}

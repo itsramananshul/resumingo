@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="A bold periwinkle letter T monogram on near black">
+  <defs>
+    <linearGradient id="base" x1="120" y1="40" x2="900" y2="1000" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#222533"/>
+      <stop offset="0.55" stop-color="#14161d"/>
+      <stop offset="1" stop-color="#0b0c10"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="380" cy="120" r="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#9eb1fd" stop-opacity="0.24"/>
+      <stop offset="0.55" stop-color="#9eb1fd" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#9eb1fd" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mark" x1="300" y1="300" x2="720" y2="800" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#d3dcff"/>
+      <stop offset="0.45" stop-color="#a9b9fd"/>
+      <stop offset="1" stop-color="#7c90ee"/>
+    </linearGradient>
+    <filter id="lift" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="28" stdDeviation="30" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+  <rect x="26" y="26" width="972" height="972" rx="232" fill="url(#base)"/>
+  <rect x="26" y="26" width="972" height="972" rx="232" fill="url(#glow)"/>
+  <g filter="url(#lift)">
+    <rect x="266" y="298" width="492" height="108" rx="54" fill="url(#mark)"/>
+    <rect x="458" y="298" width="108" height="472" rx="54" fill="url(#mark)"/>
+  </g>
+  <rect x="269" y="301" width="486" height="102" rx="51" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="4"/>
+  <rect x="461" y="301" width="102" height="466" rx="51" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="4"/>
+  <rect x="27" y="27" width="970" height="970" rx="231" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="2"/>
+</svg>

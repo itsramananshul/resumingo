@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Iris Agent mascot</title>
+  <desc id="desc">A winged courier with a rainbow scarf tucks a resume into an envelope.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#32264c" stroke-width="6">
+      <path fill="#fff7ec" d="M72 101C49 87 36 77 25 60c-5-7-4-12 5-12 24 0 40 13 53 28l10 24Z"/>
+      <path fill="#fac18e" d="M88 150c-21 7-43 26-50 54-2 8 4 14 12 13l103-8 10-35-25-30Z"/>
+      <path fill="#b5a3f2" d="M68 107c-1-35 24-59 59-59 30 0 50 17 56 44l-23 30-77 10Z"/>
+      <path fill="#fff7ec" d="M144 86c30-4 59-19 75-44 4-7 11-6 11 3 0 36-21 65-65 70l-22-6Z"/>
+      <path d="M167 98q25-2 43-27" fill="none" stroke-width="4"/>
+      <path fill="#fac18e" d="M74 117q27 1 42-16c18 14 39 17 60 11 8 27-10 53-44 56-35 3-58-18-58-51Z"/>
+      <path fill="#ef899f" d="M57 161c36 14 67 15 98-3l14 8c-24 27-78 34-120 13Z"/>
+      <path d="M56 171q60 24 104-8" fill="none" stroke="#ffe29b" stroke-width="5"/>
+      <path fill="#fff7ec" d="m157 150 53-7 16 12 4 42-65 7Z"/>
+      <path d="m210 144 2 14 13-2m-48 10 18-2" fill="none" stroke-width="3.5"/>
+      <path fill="#b5a3f2" d="m152 177 84-8 4 41-84 8Z"/>
+      <path d="m153 178 45 19 37-27" fill="none" stroke-width="4"/>
+    </g>
+    <path d="M112 126h0m40-2h0" stroke="#32264c" stroke-width="10"/>
+    <path d="M126 138q7 8 14-1" fill="none" stroke="#32264c" stroke-width="3.5"/>
+  </g>
+</svg>

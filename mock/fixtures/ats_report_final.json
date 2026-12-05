@@ -1,0 +1,144 @@
+{
+  "fit_warning": "Graduation window mismatch: the posting requires graduation between December 2027 and May 2028, but the resume says expected June 2029. This is an eligibility issue that cannot and should not be fixed on the resume.",
+  "checks": [
+    {
+      "id": "parse_integrity",
+      "status": "good",
+      "reason": "Name, email and phone extract as plain text; standard headings are found; exactly 1 page; no hidden text. The header contact lines use icon glyphs, which can read as stray symbols in some parsers. This is a warning, not a block, and the ATS safe export removes it.",
+      "evidence": ["Name: Jordan Lee", "Headings: Education, Experience, Projects, Technical Skills", "Pages: 1"],
+      "fixes": []
+    },
+    {
+      "id": "job_title_match",
+      "status": "needs_work",
+      "reason": "The exact title 'Software Development Intern' still does not appear. The summary line rule is off in settings and roles cannot be renamed, so this flag remains and is shown honestly.",
+      "evidence": ["No exact title match found"],
+      "fixes": ["Enable the summary line rule to add an honest one line summary with the exact title."]
+    },
+    {
+      "id": "education_match",
+      "status": "needs_work",
+      "reason": "Degree and field match, but the required graduation window (December 2027 to May 2028) is not met by the resume's expected June 2029.",
+      "evidence": ["B.S. Computer Science matches", "Graduation: Expected June 2029 vs required December 2027 to May 2028"],
+      "fixes": ["Never change the graduation date. Review the window before applying."]
+    },
+    {
+      "id": "experience_level_match",
+      "status": "almost",
+      "reason": "The body now leads with automated testing, debugging and collaboration facts, which better matches a testing focused internship. The founder framing is softened. A note about overqualification remains.",
+      "evidence": ["Leads with PipeSketch test suite (O9) and debugging (O7)", "Cross functional collaboration surfaced (O23)"],
+      "fixes": []
+    },
+    {
+      "id": "hard_skills_keywords",
+      "status": "almost",
+      "reason": "Truthful addable keywords are now surfaced in the posting's wording, raising coverage. C#, .NET, Angular, SQL Server, Azure, Kubernetes, Terraform, Jenkins, Bitbucket, ServiceNow, Agile and Scrum remain gaps that cannot be truthfully added.",
+      "evidence": ["Matched: REST APIs, Debugging, Troubleshooting, Automated testing, Mobile, Desktop", "Gaps: C#, .NET, Angular, SQL Server, Azure, Kubernetes, Terraform, Jenkins, Bitbucket, ServiceNow, Agile, Scrum"],
+      "fixes": ["Gaps go to Skills to learn."]
+    },
+    {
+      "id": "skills_match",
+      "status": "good",
+      "reason": "Testing, debugging, mobile and desktop clusters are now evidenced on the page. Agile, Scrum, UI testing and API testing clusters remain unevidenced.",
+      "evidence": ["Automated test suites: O9, B5, A10, C3", "Debugging and failure tracing: O7", "Mobile: B3", "Desktop: A7"],
+      "fixes": []
+    },
+    {
+      "id": "competency_match",
+      "status": "good",
+      "reason": "Cross functional collaboration (O23) is surfaced on the page, communication is shown through the Campus Lantern pitch (B6), and planning through founding Campus Lantern. The profile also holds V2 and W1 for stronger teamwork evidence.",
+      "evidence": ["O23: worked across product, networking and deployment teams", "B6: Lakeview Demo Night pitch", "Available in profile: V2, W1"],
+      "fixes": []
+    },
+    {
+      "id": "location_match",
+      "status": "good",
+      "reason": "Lakeview matches the onsite Lakeview office.",
+      "evidence": ["Lakeview, OR"],
+      "fixes": []
+    },
+    {
+      "id": "measurable_results",
+      "status": "good",
+      "reason": "Most bullets contain at least one number from the approved profile.",
+      "evidence": ["34 to under 8 minutes", "320 automated tests", "64 REST API routes", "2,430 passing automated tests", "68 test suites", "84 test cases"],
+      "fixes": []
+    },
+    {
+      "id": "format_readability",
+      "status": "good",
+      "reason": "Exactly 1 page; no orphan lines; no lint violations on the tailored body.",
+      "evidence": ["Pages: 1"],
+      "fixes": []
+    },
+    {
+      "id": "eligibility_knockouts",
+      "status": "info",
+      "reason": "Two knockout style requirements apply: the graduation window and the no visa sponsorship statement.",
+      "evidence": ["Graduation window", "Work authorization"],
+      "fixes": []
+    }
+  ],
+  "keywords": [
+    { "term": "C#", "importance": "required", "status": "gap", "where": "not on resume, not in inventory" },
+    { "term": ".NET", "importance": "required", "status": "gap", "where": "not on resume, not in inventory" },
+    { "term": "Angular", "importance": "required", "status": "gap", "where": "not on resume, not in inventory" },
+    { "term": "SQL Server", "importance": "required", "status": "gap", "where": "not on resume, not in inventory" },
+    { "term": "Azure", "importance": "preferred", "status": "gap", "where": "not on resume, not in inventory" },
+    { "term": "Kubernetes", "importance": "preferred", "status": "gap", "where": "not on resume, not in inventory" },
+    { "term": "Terraform", "importance": "preferred", "status": "gap", "where": "not on resume, not in inventory" },
+    { "term": "Jenkins", "importance": "mentioned", "status": "gap", "where": "not on resume, not in inventory" },
+    { "term": "Bitbucket", "importance": "mentioned", "status": "gap", "where": "not on resume, not in inventory" },
+    { "term": "ServiceNow", "importance": "mentioned", "status": "gap", "where": "not on resume, not in inventory" },
+    { "term": "Agile", "importance": "preferred", "status": "gap", "where": "not on resume, no ceremony evidence" },
+    { "term": "Scrum", "importance": "preferred", "status": "gap", "where": "not on resume, no ceremony evidence" },
+    { "term": "REST APIs", "importance": "required", "status": "matched", "where": "Technical Skills, Beacon Queue bullet" },
+    { "term": "Debugging", "importance": "required", "status": "matched", "where": "Cedar Ridge Labs PipeSketch bullet" },
+    { "term": "Troubleshooting", "importance": "required", "status": "matched", "where": "Cedar Ridge Labs PipeSketch bullet" },
+    { "term": "Automated testing", "importance": "required", "status": "matched", "where": "Cedar Ridge Labs, Campus Lantern, Task Harbor, LabPad" },
+    { "term": "Mobile", "importance": "mentioned", "status": "matched", "where": "Campus Lantern stack bullet" },
+    { "term": "Desktop", "importance": "mentioned", "status": "matched", "where": "Task Harbor Harbor Desktop bullet" },
+    { "term": "JSON", "importance": "mentioned", "status": "addable", "where": "in profile, not on resume" },
+    { "term": "GitHub", "importance": "mentioned", "status": "addable", "where": "header link, not in body" },
+    { "term": "Docker", "importance": "preferred", "status": "matched", "where": "Technical Skills" },
+    { "term": "React", "importance": "mentioned", "status": "matched", "where": "Technical Skills" },
+    { "term": "SQL", "importance": "required", "status": "matched", "where": "Technical Skills" },
+    { "term": "Computer Science", "importance": "mentioned", "status": "matched", "where": "Education" }
+  ],
+  "top_changes": [
+    "The graduation window cannot be changed; decide whether to apply.",
+    "C#, .NET, Angular, SQL Server, Azure, Kubernetes, Terraform, Jenkins, Bitbucket, ServiceNow, Agile and Scrum remain gaps; see Skills to learn.",
+    "Optionally enable the summary line rule to add the exact title."
+  ],
+  "skills_to_learn": [
+    { "skill": "C#", "how_to_gain": "Build a small .NET or Unity project or complete a C# course." },
+    { "skill": ".NET", "how_to_gain": "Build a simple API with ASP.NET Core." },
+    { "skill": "Angular", "how_to_gain": "Build a small Angular front end backed by a TypeScript service." },
+    { "skill": "SQL Server", "how_to_gain": "Use SQL Server for a personal project or a class." },
+    { "skill": "Azure", "how_to_gain": "Deploy a small app to Azure and try Azure Functions." },
+    { "skill": "Kubernetes", "how_to_gain": "Run a local cluster with kind or minikube and deploy a containerized service." },
+    { "skill": "Terraform", "how_to_gain": "Write Terraform to provision a small cloud environment." },
+    { "skill": "Jenkins", "how_to_gain": "Set up a Jenkins pipeline for a GitHub repository." },
+    { "skill": "Bitbucket", "how_to_gain": "Push a repository to Bitbucket and use its pipeline." },
+    { "skill": "ServiceNow", "how_to_gain": "Complete a ServiceNow developer course and build a small app." },
+    { "skill": "Agile", "how_to_gain": "Join a team project that runs sprints and standups." },
+    { "skill": "Scrum", "how_to_gain": "Take part in sprint planning, standups and retrospectives on a team." }
+  ],
+  "eligibility": [
+    {
+      "requirement": "Graduation between December 2027 and May 2028",
+      "meets": "no",
+      "note": "The resume says expected June 2029. Never change the date to pass; decide whether to apply."
+    },
+    {
+      "requirement": "Work authorization (no visa sponsorship)",
+      "meets": "unknown",
+      "note": "The posting states no visa sponsorship. Work authorization is not recorded in the profile, so it shows as unknown until the candidate fills it in."
+    }
+  ],
+  "employer_views": {
+    "workday_grade": "B",
+    "greenhouse_tier": "Good",
+    "match_rate_percent": 62
+  }
+}

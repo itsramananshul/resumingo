@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="A cream wax seal stamped with a dark checkmark">
+  <defs>
+    <linearGradient id="base" x1="140" y1="40" x2="900" y2="1000" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4e241f"/>
+      <stop offset="0.55" stop-color="#311513"/>
+      <stop offset="1" stop-color="#1d0c0b"/>
+    </linearGradient>
+    <radialGradient id="toplight" cx="300" cy="20" r="780" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffe9d6" stop-opacity="0.13"/>
+      <stop offset="0.55" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wax" x1="300" y1="260" x2="740" y2="800" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fbf2dd"/>
+      <stop offset="0.5" stop-color="#eddbb9"/>
+      <stop offset="1" stop-color="#d3bb90"/>
+    </linearGradient>
+    <radialGradient id="emboss" cx="420" cy="360" r="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.5"/>
+      <stop offset="0.6" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#6b2a22" stop-opacity="0.18"/>
+    </radialGradient>
+    <filter id="lift" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="26" stdDeviation="30" flood-color="#000000" flood-opacity="0.5"/>
+    </filter>
+  </defs>
+  <rect x="26" y="26" width="972" height="972" rx="232" fill="url(#base)"/>
+  <rect x="26" y="26" width="972" height="972" rx="232" fill="url(#toplight)"/>
+  <g filter="url(#lift)">
+    <circle cx="512" cy="512" r="268" fill="url(#wax)"/>
+  </g>
+  <circle cx="512" cy="512" r="268" fill="url(#emboss)"/>
+  <circle cx="512" cy="512" r="214" fill="none" stroke="#7a3128" stroke-opacity="0.28" stroke-width="14"/>
+  <path d="M410 522 L484 596 L632 426" fill="none" stroke="#6f2b23" stroke-width="78" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="512" cy="512" r="268" fill="none" stroke="#fff8e8" stroke-opacity="0.4" stroke-width="3"/>
+  <rect x="27" y="27" width="970" height="970" rx="231" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="2"/>
+</svg>

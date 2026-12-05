@@ -1,0 +1,106 @@
+{
+  "_comment": "Locked ATS checks. These always run, in this order. The candidate can change weights and thresholds in Settings but cannot delete a check. 'method' says whether the app computes it in code (deterministic), asks the evaluator model (llm), or both. Weights are relative; the app normalizes them.",
+  "checks": [
+    {
+      "id": "parse_integrity",
+      "label": "Parse Integrity",
+      "method": "deterministic",
+      "weight": 0,
+      "blocking": true,
+      "description": "Extract text from the compiled PDF with pdfjs-dist (the same kind of text layer an ATS parser reads). Verify: name, email and phone are extracted as plain text; no private use or replacement glyphs from icon fonts; no ligature characters (U+FB00 to U+FB06); reading order is single column and top to bottom; standard section headings (Education, Experience, Projects, Skills) are found; no hidden text (white or near white fill, font size under 6pt, text outside the page box); exactly 1 page.",
+      "pass_rule": "All sub checks pass. Any failure blocks export of the 'ATS safe' PDF and is shown in red."
+    },
+    {
+      "id": "job_title_match",
+      "label": "Job Title Match",
+      "method": "deterministic",
+      "weight": 15,
+      "description": "Does the exact target job title from the job description appear in the resume text (case insensitive, plural tolerant)? Jobscan reports a much higher interview rate with an exact title match, and Big Interview flags this as 'Needs Work' when missing.",
+      "pass_rule": "Exact title present = Good. Close variant (for example 'Software Engineering Intern' vs 'Software Development Intern') = Almost There. Absent = Needs Work.",
+      "fix_policy": "Only allowed fix is the optional summary line (style_rules.md, job title rule). Never rename past roles."
+    },
+    {
+      "id": "education_match",
+      "label": "Education Match",
+      "method": "both",
+      "weight": 10,
+      "description": "Degree level and field vs the posting; graduation window vs any required window (for example 'graduating between December 2027 and May 2028'); minimum GPA if stated.",
+      "pass_rule": "Meets all stated requirements = Good. Field adjacent or GPA unstated = Almost There. Graduation window or required degree not met = Needs Work plus an ELIGIBILITY flag.",
+      "fix_policy": "Never change graduation date, GPA or degree to pass. Report the mismatch so the candidate can decide whether to apply."
+    },
+    {
+      "id": "experience_level_match",
+      "label": "Experience Level Match",
+      "method": "llm",
+      "weight": 10,
+      "description": "Seniority, years of experience and role type (intern, co-op, new grad, senior) vs the posting. Also flag overqualification signals (for example founder roles for a junior testing internship) and suggest framing that is still truthful, such as emphasizing collaboration and testing work.",
+      "pass_rule": "Good / Almost There / Needs Work with a one paragraph explanation."
+    },
+    {
+      "id": "hard_skills_keywords",
+      "label": "Keyword Matching",
+      "method": "both",
+      "weight": 30,
+      "description": "Extract hard skills and keywords from the job description with their frequency and whether they are required or preferred (LLM extraction, cached per job). Then match in code against the resume text with normalization (case, plurals, common aliases such as 'REST' and 'RESTful APIs', 'Postgres' and 'PostgreSQL', 'CI/CD' and 'continuous integration'). Report matched, missing but in skills inventory (can be added truthfully), and missing gaps (cannot be added).",
+      "pass_rule": "Coverage of top keywords: 75% or more = Good, 50% to 74% = Almost There, under 50% = Needs Work. Required keywords count double.",
+      "fix_policy": "Add a missing keyword only if skills_inventory.md section 1 or 2 has it, and only in context (a bullet that shows it, or the Skills section). Never repeat a keyword more than 3 times. Gaps go to the 'Skills to learn' list."
+    },
+    {
+      "id": "skills_match",
+      "label": "Skills Match",
+      "method": "both",
+      "weight": 15,
+      "description": "Broader skill clusters from the posting (for example 'Software Testing', 'Automation Test Frameworks', 'Mobile Application Development', 'Debugging') vs evidence in the resume.",
+      "pass_rule": "Majority of clusters evidenced = Good."
+    },
+    {
+      "id": "competency_match",
+      "label": "Competency Match",
+      "method": "llm",
+      "weight": 10,
+      "description": "Soft skills and competencies (teamwork, collaboration, communication, planning, quality focus) shown through concrete facts, not adjectives. Use skills_inventory.md section 4.",
+      "pass_rule": "Each competency named in the posting has at least one concrete supporting fact on the page = Good."
+    },
+    {
+      "id": "location_match",
+      "label": "Location Matching",
+      "method": "deterministic",
+      "weight": 5,
+      "description": "Header location vs job location and work model (onsite, hybrid, remote).",
+      "pass_rule": "Same metro or remote = Good. Different metro and onsite = Almost There with a note."
+    },
+    {
+      "id": "measurable_results",
+      "label": "Measurable Results",
+      "method": "deterministic",
+      "weight": 5,
+      "description": "Share of bullets containing at least one number from the approved profile.",
+      "pass_rule": "60% or more of bullets = Good."
+    },
+    {
+      "id": "format_readability",
+      "label": "Format and Readability",
+      "method": "deterministic",
+      "weight": 0,
+      "blocking": true,
+      "description": "Exactly 1 page; no bullet ending with a final line of 1 or 2 words; no lint violations from style_rules.md; layout knobs within the allowed ranges in settings.",
+      "pass_rule": "All pass."
+    },
+    {
+      "id": "eligibility_knockouts",
+      "label": "Eligibility Flags",
+      "method": "llm",
+      "weight": 0,
+      "description": "Knockout style requirements that an ATS questionnaire or recruiter filter would apply: graduation window, required degree, work authorization or sponsorship statements, onsite location, minimum hours, citizenship or clearance. These are never 'fixed' on the resume. They are shown to the candidate as a yes / no / unknown list so they can decide whether to apply.",
+      "pass_rule": "Informational only."
+    }
+  ],
+  "overall_score": {
+    "method": "Weighted average of non blocking checks, each mapped Good=100, Almost There=65, Needs Work=25. Shown as a number plus a Big Interview style status per check. Blocking checks must pass or the score is shown as 'Blocked'.",
+    "employer_views": [
+      {"name": "Workday HiredScore style", "output": "Grade A to D"},
+      {"name": "Greenhouse Talent Matching style", "output": "Strong / Good / Partial / Limited"},
+      {"name": "Jobscan style", "output": "Match rate percent"}
+    ]
+  }
+}

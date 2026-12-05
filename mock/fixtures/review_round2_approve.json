@@ -1,0 +1,22 @@
+{
+  "verdict": "approve",
+  "issues": [],
+  "responses_to_previous": [
+    {
+      "issue_id": "i1",
+      "status": "withdrawn",
+      "comment": "Confirmed the summary line rule is off in settings, so leaving summary null is correct. The title miss remains a known eligibility note, not a fixable edit."
+    },
+    {
+      "issue_id": "i2",
+      "status": "resolved",
+      "comment": "The Testing & Quality line now leads the skills."
+    },
+    {
+      "issue_id": "i3",
+      "status": "resolved",
+      "comment": "The Beacon Queue bullet is trimmed and no longer ends in an orphan line."
+    }
+  ],
+  "summary": "All raised issues are resolved or withdrawn. Approving the tailored body."
+}

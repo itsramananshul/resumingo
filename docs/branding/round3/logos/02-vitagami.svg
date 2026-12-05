@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Vitagami mascot</title>
+  <desc id="desc">An origami fox folded from a single resume sheet.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#351d21" stroke-width="5">
+      <path fill="#e56549" d="m129 179 75-55 31 14-17 48-72 26Z"/>
+      <path fill="#fff1d8" d="m204 124 31 14-17 48-32-34Z"/>
+      <path fill="#fa9463" d="m109 139 70 34-32 40-76 4 13-58Z"/>
+      <path fill="#c84c39" d="m71 217 43-32 33 28Z"/>
+      <path fill="#f58152" d="M30 49 83 82l55-3 40-40 2 69-8 35-63 34-67-32Z"/>
+      <path fill="#ffc590" d="m41 64 35 29-31 30Zm108 26 18-32 3 53Z" stroke="none"/>
+      <path fill="#fff1d8" d="m42 145 38-28 29 32 32-34 31 28-63 34Z"/>
+      <path fill="#351d21" d="m102 151 13-1-6 10Z" stroke-width="4"/>
+      <path fill="none" d="M64 106q7-9 14 0m56-2q7-9 14 0" stroke-width="4"/>
+      <path fill="none" d="m130 174 26 10m-22 3 12 5" stroke="#7f342c" stroke-width="4"/>
+    </g>
+  </g>
+</svg>

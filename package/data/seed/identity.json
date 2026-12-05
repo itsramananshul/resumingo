@@ -1,0 +1,25 @@
+{
+  "name": "Jordan Lee",
+  "education": {
+    "school": "Lakeview State University",
+    "degree": "B.S. Computer Science",
+    "gpa": "3.71",
+    "graduation": "Expected June 2029"
+  },
+  "roles": [
+    {
+      "org": "Cedar Ridge Labs",
+      "title": "Software Engineer",
+      "dates": "February 2026 to October 2026"
+    },
+    {
+      "org": "Campus Lantern",
+      "title": "Founder",
+      "dates": "June 2026 to Present"
+    }
+  ],
+  "contact": {
+    "email": "jordan.lee@example.com",
+    "phone": "(541) 555-0142"
+  }
+}

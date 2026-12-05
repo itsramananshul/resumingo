@@ -1,0 +1,18 @@
+{
+  "message": "Added a rule to your ATS Rules: for testing jobs, always lead with your automated test suite numbers. I will apply it on your next testing focused run.",
+  "proposals": [
+    {
+      "id": "p_ats_test_lead",
+      "action": "update_ats_rules",
+      "target": "ats_rules",
+      "summary": "Lead with test suite numbers for testing jobs",
+      "before": null,
+      "after": "For testing jobs, always lead with my automated test suite numbers (O9, B5, A10, C3).",
+      "fact": null,
+      "reason": "This appends a short rule line to the ATS Rules prompt so testing jobs surface your test suite facts first.",
+      "confidence": "high",
+      "questions": []
+    }
+  ],
+  "needs_clarification": []
+}

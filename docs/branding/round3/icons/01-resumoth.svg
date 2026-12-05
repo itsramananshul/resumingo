@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Resumoth app icon</title>
+  <desc id="desc">A periwinkle moth spreads its wings around a one-page resume.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="4" width="248" height="248" rx="56" fill="#121317"/>
+    <path fill="#7186dd" d="M126 124c-39-16-92-1-88 34 4 31 40 37 65 15l25-26 25 26c25 22 61 16 65-15 4-35-49-50-88-34Z"/>
+    <path fill="#9eb1fd" d="M128 110C96 71 60 56 28 58c-6 0-8 4-7 10 9 51 32 78 68 81 18 2 31-3 39-10 8 7 21 12 39 10 36-3 59-30 68-81 1-6-1-10-7-10-32-2-68 13-100 52Z"/>
+    <path d="M113 107q-1-24-19-34m49 34q1-24 19-34" fill="none" stroke="#dce4ff" stroke-width="12"/>
+    <path fill="#dce4ff" d="M98 128c0-18 12-31 30-31s30 13 30 31c0 15-10 29-30 29s-30-14-30-29Z"/>
+    <path d="M116 128h0m24 0h0" fill="none" stroke="#121317" stroke-width="10"/>
+    <path fill="#fffdf8" stroke="#121317" stroke-width="8" d="M111 157h26l18 18v24a7 7 0 0 1-7 7h-37a7 7 0 0 1-7-7v-35a7 7 0 0 1 7-7Z"/>
+    <path d="M118 187h23" fill="none" stroke="#121317" stroke-width="7"/>
+  </g>
+</svg>

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="A periwinkle page with a dark precision checkmark">
+  <defs>
+    <linearGradient id="base" x1="120" y1="40" x2="880" y2="1000" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#262938"/>
+      <stop offset="0.5" stop-color="#171922"/>
+      <stop offset="1" stop-color="#0d0e13"/>
+    </linearGradient>
+    <radialGradient id="toplight" cx="300" cy="20" r="780" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.15"/>
+      <stop offset="0.55" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="page" x1="330" y1="240" x2="700" y2="800" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#d5ddff"/>
+      <stop offset="0.5" stop-color="#a9b9fd"/>
+      <stop offset="1" stop-color="#7f93ef"/>
+    </linearGradient>
+    <filter id="lift" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="28" stdDeviation="30" flood-color="#000000" flood-opacity="0.5"/>
+    </filter>
+  </defs>
+  <rect x="26" y="26" width="972" height="972" rx="232" fill="url(#base)"/>
+  <rect x="26" y="26" width="972" height="972" rx="232" fill="url(#toplight)"/>
+  <g filter="url(#lift)">
+    <rect x="300" y="220" width="424" height="584" rx="56" fill="url(#page)"/>
+  </g>
+  <rect x="304" y="224" width="416" height="576" rx="52" fill="none" stroke="#ffffff" stroke-opacity="0.26" stroke-width="4"/>
+  <path d="M382 512 L472 602 L654 382" fill="none" stroke="#121318" stroke-width="86" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="27" y="27" width="970" height="970" rx="231" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="2"/>
+</svg>

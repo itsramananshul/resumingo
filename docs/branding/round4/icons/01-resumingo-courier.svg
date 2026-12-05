@@ -1,0 +1,15 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Resumingo Courier app icon</title>
+  <desc id="desc">A rose flamingo carries a cream resume against a blush rounded square.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="4" width="248" height="248" rx="56" fill="#f9dce5"/>
+    <g stroke="#39222f" stroke-width="8">
+      <path fill="#f294b0" d="M77 166c25-9 43-25 45-46 2-13-7-23-13-34-12-23 2-51 27-59 26-9 55 4 63 24 8 22-12 43-39 40 21 30 5 68-16 90-25 24-66 30-99 11l-17-29c-2-4 2-7 6-5l24 12Z"/>
+      <path fill="#d76490" stroke="none" d="M60 176c16-13 42-18 70-17-11 24-43 31-70 17Z"/>
+      <path fill="#fffbef" d="m187 98 32 2 15 16-2 39-47-3Z"/>
+      <path fill="#ffeddc" d="M187 57c15 1 28 9 32 17l-12 15c-10-7-19-9-29-9Z"/>
+      <path fill="#39222f" d="M214 67c9 4 13 11 10 21-2 5-7 9-12 11 2-6-1-9-5-10-2-9 0-14 7-22Z" stroke-width="5"/>
+      <circle cx="158" cy="56" r="8" fill="#39222f" stroke="none"/>
+    </g>
+  </g>
+</svg>

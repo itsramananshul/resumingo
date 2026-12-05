@@ -1,0 +1,15 @@
+{
+  "verdict": "changes_requested",
+  "issues": [
+    {
+      "id": "d1",
+      "severity": "major",
+      "category": "ats",
+      "location": "summary",
+      "problem": "The exact target title 'Software Development Intern' still does not appear in the resume, so the job title match check stays Needs Work.",
+      "suggestion": "Add a one line summary containing the exact title 'Software Development Intern', built only from approved facts."
+    }
+  ],
+  "responses_to_previous": [],
+  "summary": "Holding on the job title match. Everything else looks ready."
+}

@@ -1,0 +1,17 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Resumingo Stitch app icon</title>
+  <desc id="desc">A periwinkle flamingo bends toward a cream resume against a near-black rounded square.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="4" width="248" height="248" rx="56" fill="#121317"/>
+    <g stroke-linecap="round">
+      <path fill="#9eb1fd" d="M148 157c24-25 13-47-2-61-14-14-18-32-33-35-12-2-20 5-21 15 4 13-7 24-22 24-18 0-30-16-27-33 4-29 34-48 63-43 31 5 38 33 58 50 27 23 40 51 28 78l28-10c-8 42-34 65-73 61-23-2-43-14-53-35 22 5 42 1 54-11Z"/>
+      <path fill="#cdd7ff" d="M96 33c32-4 40 27 61 46 22 20 34 45 27 68l-12 5c12-25-1-48-19-67-17-17-22-39-44-42-10-1-17 1-23 4 3-6 6-10 10-14Z"/>
+      <path fill="#eef0fc" d="M57 76c-13 4-25 15-24 27 0 7 4 13 10 16-1-13 13-20 24-22Z"/>
+      <circle cx="68" cy="66" r="8" fill="#121317"/>
+      <path d="M48 115c-15 3-17 17-10 28l18 31" fill="none" stroke="#9eb1fd" stroke-width="8"/>
+      <path fill="#fffcf4" stroke="#121317" stroke-width="8" d="m48 151 37 6 16 17-6 38-55-9Z"/>
+      <path d="m57 177 7 10 16-13" fill="none" stroke="#586dc3" stroke-width="6"/>
+      <path d="M135 181c19 1 35-4 49-15" fill="none" stroke="#647ad0" stroke-width="9"/>
+    </g>
+  </g>
+</svg>

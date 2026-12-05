@@ -1,0 +1,234 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "summary": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "facts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "text",
+        "facts"
+      ]
+    },
+    "education": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "school": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string"
+        },
+        "degree_line": {
+          "type": "string",
+          "description": "Copied exactly from the identity facts, for example: B.S. Computer Science | GPA: <gpa from profile>"
+        },
+        "date": {
+          "type": "string"
+        },
+        "bullets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string",
+                "description": "Bullet text. Wrap numbers to bold in **double asterisks**. Plain text, no LaTeX, no dashes."
+              },
+              "facts": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "description": "Fact IDs from the approved profile, for example O5"
+                }
+              }
+            },
+            "required": [
+              "text",
+              "facts"
+            ]
+          }
+        }
+      },
+      "required": [
+        "school",
+        "location",
+        "degree_line",
+        "date",
+        "bullets"
+      ]
+    },
+    "experience": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "org": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "dates": {
+            "type": "string"
+          },
+          "bullets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "description": "Bullet text. Wrap numbers to bold in **double asterisks**. Plain text, no LaTeX, no dashes."
+                },
+                "facts": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "Fact IDs from the approved profile, for example O5"
+                  }
+                }
+              },
+              "required": [
+                "text",
+                "facts"
+              ]
+            }
+          }
+        },
+        "required": [
+          "org",
+          "location",
+          "title",
+          "dates",
+          "bullets"
+        ]
+      }
+    },
+    "projects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "For example: Task Harbor | Local Automation Toolkit"
+          },
+          "date": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "string",
+            "description": "Italic line under the heading"
+          },
+          "bullets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "description": "Bullet text. Wrap numbers to bold in **double asterisks**. Plain text, no LaTeX, no dashes."
+                },
+                "facts": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "Fact IDs from the approved profile, for example O5"
+                  }
+                }
+              },
+              "required": [
+                "text",
+                "facts"
+              ]
+            }
+          }
+        },
+        "required": [
+          "name",
+          "date",
+          "subtitle",
+          "bullets"
+        ]
+      }
+    },
+    "awards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "text"
+        ]
+      }
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "items": {
+            "type": "string",
+            "description": "Comma separated"
+          }
+        },
+        "required": [
+          "label",
+          "items"
+        ]
+      }
+    },
+    "notes": {
+      "type": "string",
+      "description": "One paragraph on what was tailored and why"
+    }
+  },
+  "required": [
+    "summary",
+    "education",
+    "experience",
+    "projects",
+    "awards",
+    "skills",
+    "notes"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ResumeBody"
+}

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">OpenBobbin mascot</title>
+  <desc id="desc">A smiling spool of periwinkle thread stitches the corner of a resume.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M142 169c44 23 53 69 22 64-29-5-3-50 38-55 35-4 48 13 33 26" fill="none" stroke="#121317" stroke-width="11"/>
+    <path d="M142 169c44 23 53 69 22 64-29-5-3-50 38-55 35-4 48 13 33 26" fill="none" stroke="#9eb1fd" stroke-width="5"/>
+    <g stroke="#121317" stroke-width="6">
+      <path d="M58 188q-15 21-29 22m83-22q18 20 31 21" fill="none"/>
+      <path fill="#9eb1fd" d="M48 68h80q-9 54 0 105H48q10-51 0-105Z"/>
+      <path d="M48 97q34 7 79 0m-78 62q37 7 79 0" fill="none" stroke="#586bb5" stroke-width="4"/>
+      <rect x="29" y="58" width="117" height="23" rx="11.5" fill="#e9edff"/>
+      <rect x="29" y="169" width="117" height="23" rx="11.5" fill="#e9edff"/>
+      <path d="M44 126q-20 15-28-6m118 16q16 10 27-5" fill="none"/>
+      <path fill="#fffdf8" d="M171 65h34l23 23v66q0 9-9 9h-48q-9 0-9-9V74q0-9 9-9Z"/>
+      <path d="M205 66v22h22m-49 11h15m-15 16h34m-34 15h28" fill="none" stroke-width="4"/>
+      <path d="m219 181 15-55 5-7v9l-13 55q-2 8-7 6-3-1 0-8Z" fill="#dce4ff" stroke-width="4"/>
+      <path d="m222 177 2-6" fill="none" stroke-width="3"/>
+      <path d="M68 123h0m40 0h0" fill="none" stroke-width="10"/>
+      <path d="M80 135q8 10 16 0" fill="none" stroke-width="4"/>
+    </g>
+  </g>
+</svg>

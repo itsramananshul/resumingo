@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">CV Finch mascot</title>
+  <desc id="desc">A teal finch delivers a folded resume in its golden beak.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#153635" stroke-width="6">
+      <path fill="#378d83" d="M75 153 24 127q-12-4-11 8c3 31 28 53 65 48Z"/>
+      <path d="m101 182-8 23m38-24-7 24m-38 0h42" fill="none"/>
+      <path fill="#6bc2a7" d="M48 144c1-22 16-39 38-50 17-8 18-37 55-40 33-3 53 19 54 49 1 48-30 89-89 89-36 0-61-19-58-48Z"/>
+      <path fill="#ecfae9" d="M124 107c7-8 28-15 46-11 16 4 24 17 18 37-11 33-38 51-71 53-8-17-5-57 7-79Z" stroke="none"/>
+      <path fill="#378d83" d="M66 131q22-18 56-5-2 35-39 41-17 2-24-6" stroke-width="5"/>
+      <path fill="#fffbec" d="m187 113 35 1 14 14-2 44-50-2Z"/>
+      <path fill="none" d="m222 115-1 14 14-1m-36 14h20m-20 12h15" stroke-width="3.5"/>
+      <path fill="#ecb04d" d="m182 94 30 14-31 13-10-12Z"/>
+      <path d="M149 92h0" fill="none" stroke-width="12"/>
+    </g>
+  </g>
+</svg>

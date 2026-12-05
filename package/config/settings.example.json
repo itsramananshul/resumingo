@@ -1,0 +1,92 @@
+{
+  "license_notice_dismissed": false,
+  "paths": {
+    "claude": "claude",
+    "codex": "codex",
+    "latexmk": "latexmk",
+    "pdflatex": "pdflatex",
+    "workspace": "%USERPROFILE%/ResumeTailor"
+  },
+  "models": {
+    "claude_model": "",
+    "codex_model": "",
+    "_comment": "Empty string = use the CLI's default model. The app passes --model / -m only when set."
+  },
+  "roles": {
+    "drafter": "claude",
+    "reviewer": "codex",
+    "ats_evaluator": "claude",
+    "job_extractor": "claude",
+    "page_fitter": "claude",
+    "page_fit_verifier": "codex",
+    "importer": "claude",
+    "note_extractor": "claude",
+    "assistant": "claude"
+  },
+  "debate": {
+    "max_rounds": 4,
+    "stop_when": "both_approve_and_lint_clean",
+    "on_deadlock": "show_both_versions_and_open_issues_to_user"
+  },
+  "resume": {
+    "graduation_override": null,
+    "job_title_rule": "off",
+    "bullet_budget": 15,
+    "projects_to_show": 2,
+    "max_keyword_repeats": 3
+  },
+  "layout_knobs": {
+    "line_spacing": {
+      "default": 0.9,
+      "min": 0.88,
+      "max": 0.95
+    },
+    "bullet_gap_pt": {
+      "default": 1,
+      "min": 0,
+      "max": 2
+    },
+    "entry_gap_pt": {
+      "default": -3,
+      "min": -5,
+      "max": 0
+    },
+    "section_spacing_pt": {
+      "default": 6,
+      "min": 4,
+      "max": 8
+    },
+    "margins_in": {
+      "left": 0.5,
+      "right": 0.5,
+      "top": 0.25,
+      "bottom": 0.3,
+      "min_any": 0.25
+    },
+    "_comment": "Font size is never changed. Knobs only move after word level fixes are exhausted."
+  },
+  "exports": {
+    "make_ats_safe_variant": true,
+    "_comment": "The ATS safe variant is the same PDF with the FontAwesome header icons removed, because icon glyphs extract as garbage characters in ATS parsers (see docs/ATS_RESEARCH.md)."
+  },
+  "ats": {
+    "rules_file": "config/ats_rules_default.md",
+    "fixed_checks_file": "config/ats_fixed_checks.json"
+  },
+  "voice": {
+    "enabled": true,
+    "engine": "whisper.cpp",
+    "whisper_cli": "whisper-cli",
+    "model": "small.en",
+    "fast_model": "base.en",
+    "use_gpu": true,
+    "microphone": "default",
+    "push_to_talk_shortcut": "Ctrl+Space",
+    "auto_send": false,
+    "max_recording_minutes": 15,
+    "live_partial_transcript": true,
+    "keep_audio": false,
+    "vocabulary_from_profile": true,
+    "_comment": "Speech is transcribed locally. Audio never leaves the laptop and is deleted after transcription unless keep_audio is true."
+  }
+}

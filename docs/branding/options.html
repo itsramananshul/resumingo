@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resume Tailor, brand options</title>
+<style>
+  :root{
+    --bg:#0b0c10;
+    --panel:#13151b;
+    --panel2:#171a21;
+    --line:#242734;
+    --ink:#eceef4;
+    --muted:#9aa1b2;
+    --dim:#6f7686;
+    --accent:#9eb1fd;
+    --paper:#f1e7d4;
+    --green:#0f2a22;
+    --oxblood:#311513;
+    --inkblue:#101d32;
+    --brass:#f0cf8c;
+    --bone:#ece5d5;
+  }
+  *{box-sizing:border-box}
+  html{background:var(--bg)}
+  body{
+    margin:0;
+    color:var(--ink);
+    font-family:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    background:
+      radial-gradient(980px 620px at 6% -6%, rgba(158,177,253,.11), transparent 62%),
+      radial-gradient(760px 520px at 102% 24%, rgba(192,127,97,.07), transparent 60%),
+      var(--bg);
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+  }
+  .wrap{width:1400px;margin:0 auto;padding:0 64px 84px}
+  .topline{height:4px;background:linear-gradient(90deg, rgba(158,177,253,.9), rgba(158,177,253,.18) 46%, rgba(158,177,253,0));}
+  .hero{padding:74px 0 30px;border-bottom:1px solid var(--line)}
+  .eyebrow{display:flex;align-items:center;gap:12px;font-size:12px;letter-spacing:.18em;color:var(--accent);font-weight:600;text-transform:uppercase}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 14px rgba(158,177,253,.8)}
+  h1{font-size:66px;line-height:1.02;letter-spacing:-.035em;font-weight:640;margin:26px 0 0;max-width:880px}
+  .lede{font-size:19px;line-height:1.6;color:var(--muted);max-width:760px;margin:24px 0 0}
+  .meta{display:flex;gap:10px;margin-top:32px}
+  .meta span{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);border:1px solid var(--line);background:rgba(255,255,255,.02);padding:8px 13px;border-radius:999px}
+  .shortlist{display:grid;grid-template-columns:160px repeat(3,1fr);gap:14px;align-items:center;padding:26px 0;border-bottom:1px solid var(--line)}
+  .shortlist-label{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
+  .short-item{display:flex;align-items:center;gap:14px;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012));border:1px solid var(--line);border-radius:16px;padding:12px 16px}
+  .short-item img{width:46px;height:46px;flex:none}
+  .short-item b{display:block;font-size:17px;font-weight:600;letter-spacing:-.01em}
+  .short-item span{display:block;font-size:12px;color:var(--dim);margin-top:2px}
+  .section{padding-top:58px}
+  .section-head{display:grid;grid-template-columns:520px 1fr;gap:48px;align-items:end;margin-bottom:20px}
+  .kicker{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);font-weight:600}
+  h2{font-size:38px;letter-spacing:-.025em;line-height:1.1;font-weight:630;margin:10px 0 0}
+  .section-head p{color:var(--muted);font-size:15px;line-height:1.65;margin:0 0 3px;max-width:640px}
+  .mark-list{border-top:1px solid var(--line)}
+  .mark{display:grid;grid-template-columns:560px 1fr;gap:48px;padding:34px 0;border-bottom:1px solid var(--line);align-items:center}
+  .mark-copy{display:grid;grid-template-columns:48px 1fr;column-gap:16px}
+  .mark-no{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;letter-spacing:.08em;padding-top:7px}
+  .mark-copy h3{font-size:23px;letter-spacing:-.02em;font-weight:600;margin:0}
+  .mark-copy p{grid-column:2;color:var(--muted);font-size:14.5px;line-height:1.6;margin:8px 0 0;max-width:470px}
+  .pairs{grid-column:2;font-size:12.5px;color:var(--dim);margin-top:14px}
+  .pairs b{color:var(--ink);font-weight:550}
+  .swatches{grid-column:2;display:flex;gap:7px;margin-top:14px}
+  .swatches i{width:26px;height:6px;border-radius:99px;background:var(--s);border:1px solid rgba(255,255,255,.12)}
+  .sizes{display:flex;align-items:flex-end;justify-content:flex-end;gap:18px}
+  .size{margin:0;display:flex;flex-direction:column;align-items:center;gap:10px}
+  .tile{display:flex;align-items:center;justify-content:center;background:#0e1015;border:1px solid #20232d;border-radius:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.035), 0 10px 30px rgba(0,0,0,.22)}
+  .size img{display:block}
+  .s256 .tile{width:292px;height:292px;padding:18px}
+  .s64 .tile{width:92px;height:92px;padding:14px}
+  .s32 .tile{width:56px;height:56px;padding:12px}
+  .s16 .tile{width:36px;height:36px;padding:10px;border-radius:10px}
+  .size figcaption{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);white-space:nowrap}
+  .names-head{margin-top:0}
+  .name-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:22px}
+  .name-card{position:relative;display:flex;flex-direction:column;background:linear-gradient(180deg,#161920,#121419);border:1px solid var(--line);border-radius:20px;padding:24px 24px 22px;min-height:318px}
+  .name-card.top{border-color:rgba(158,177,253,.46);background:linear-gradient(180deg,rgba(158,177,253,.105),rgba(158,177,253,.025) 42%,#121419);box-shadow:0 0 0 1px rgba(158,177,253,.08), 0 22px 60px rgba(0,0,0,.35)}
+  .card-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:22px}
+  .rank{font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--accent);font-weight:700}
+  .rank.plain{color:var(--dim);font-weight:500}
+  .style{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);border:1px solid var(--line);padding:5px 8px;border-radius:99px}
+  .name-card h3{font-size:33px;letter-spacing:-.035em;font-weight:620;margin:14px 0 0}
+  .pron{font-family:"Cascadia Mono",Consolas,monospace;font-size:11px;letter-spacing:.12em;color:var(--dim);margin-top:3px}
+  .tagline{font-size:15.5px;line-height:1.45;color:#cbd3ff;margin:16px 0 0;font-weight:500;letter-spacing:-.01em}
+  .meaning{font-size:13.6px;line-height:1.62;color:var(--muted);margin:10px 0 0}
+  .risk{font-size:12.2px;line-height:1.55;color:var(--dim);margin:14px 0 0;padding-top:13px;border-top:1px solid rgba(255,255,255,.06)}
+  .risk span{display:inline-block;font-size:9px;letter-spacing:.13em;color:#7f8798;margin-right:7px;vertical-align:1px}
+  .risk.hot span{color:#d8a07f}
+  .marks{display:flex;align-items:center;gap:6px;margin-top:auto;padding-top:16px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+  .marks b{font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 5px;font-weight:600}
+  .footer{margin-top:64px;border-top:1px solid var(--line);padding-top:34px;display:grid;grid-template-columns:1fr 460px;gap:56px}
+  .footer h3{font-size:21px;letter-spacing:-.02em;margin:10px 0 0;font-weight:600}
+  .footer p{font-size:14px;line-height:1.65;color:var(--muted);margin:10px 0 0;max-width:660px}
+  .palette{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-content:start;margin-top:8px}
+  .sw{background:#101218;border:1px solid var(--line);border-radius:12px;padding:8px}
+  .sw i{display:block;height:36px;border-radius:8px;background:var(--s);border:1px solid rgba(255,255,255,.12)}
+  .sw b{display:block;font-size:10px;letter-spacing:.06em;color:var(--muted);font-weight:500;margin-top:7px}
+  .fine{grid-column:1 / -1;font-size:12px;color:var(--dim);border-top:1px solid rgba(255,255,255,.05);padding-top:18px;margin-top:6px}
+  .fine b{color:var(--muted);font-weight:500}
+</style>
+</head>
+<body>
+<div class="topline"></div>
+<div class="wrap">
+
+  <header class="hero">
+    <div class="eyebrow"><span class="dot"></span>Resume Tailor, brand options</div>
+    <h1>What should this app be called?</h1>
+    <p class="lede">Twelve names and eight marks for a private desktop app that keeps a verified profile of what is true, then tailors it to one page. These are directions for you to choose from, not decisions. Nothing in the app has changed.</p>
+    <div class="meta"><span>12 names</span><span>8 marks</span><span>3 shortlisted</span><span>No app changes</span></div>
+  </header>
+
+  <section class="shortlist" aria-label="Shortlist">
+    <div class="shortlist-label">Shortlist</div>
+    <div class="short-item"><img src="icons/01-trued-page.svg" alt="Trued page icon"><div><b>Trued</b><span>the plainest promise</span></div></div>
+    <div class="short-item"><img src="icons/05-one-page-fold.svg" alt="One page fold icon"><div><b>Factfold</b><span>the product in a word</span></div></div>
+    <div class="short-item"><img src="icons/02-tailors-needle.svg" alt="Tailor's needle icon"><div><b>Sartor</b><span>the most premium</span></div></div>
+  </section>
+
+  <section class="section" id="marks">
+    <div class="section-head">
+      <div>
+        <div class="kicker">01 / Marks</div>
+        <h2>Eight marks</h2>
+      </div>
+      <p>Each mark is drawn on a 1024 grid on a squircle base, with one bold glyph and a shallow gradient. The strips show 256, 64, 32 and 16 pixels. Marks 01 and 07 are the periwinkle on near black studies; the rest test other palettes.</p>
+    </div>
+
+    <div class="mark-list">
+
+      <article class="mark">
+        <div class="mark-copy">
+          <div class="mark-no">01</div>
+          <h3>Trued page</h3>
+          <p>A single page with a check cut clean through it. The safest, most direct mark: true, checked, one page.</p>
+          <div class="pairs">Pairs with <b>Trued</b>, <b>Verity</b>, <b>Trua</b></div>
+          <div class="swatches"><i style="--s:#121317"></i><i style="--s:#9eb1fd"></i><i style="--s:#d5ddff"></i></div>
+        </div>
+        <div class="sizes">
+          <figure class="size s256"><div class="tile"><img src="icons/01-trued-page.svg" width="256" height="256" alt="Trued page at 256 pixels"></div><figcaption>256 px</figcaption></figure>
+          <figure class="size s64"><div class="tile"><img src="icons/01-trued-page.svg" width="64" height="64" alt="Trued page at 64 pixels"></div><figcaption>64 px</figcaption></figure>
+          <figure class="size s32"><div class="tile"><img src="icons/01-trued-page.svg" width="32" height="32" alt="Trued page at 32 pixels"></div><figcaption>32 px</figcaption></figure>
+          <figure class="size s16"><div class="tile"><img src="icons/01-trued-page.svg" width="16" height="16" alt="Trued page at 16 pixels"></div><figcaption>16 px</figcaption></figure>
+        </div>
+      </article>
+
+      <article class="mark">
+        <div class="mark-copy">
+          <div class="mark-no">02</div>
+          <h3>Tailor's needle</h3>
+          <p>A brass needle pulling one clean periwinkle stitch. Craft and fit without scissors or a button in sight.</p>
+          <div class="pairs">Pairs with <b>Sartor</b>, <b>Tailorbird</b>, <b>Trueseam</b></div>
+          <div class="swatches"><i style="--s:#0f2a22"></i><i style="--s:#f0cf8c"></i><i style="--s:#9eb1fd"></i></div>
+        </div>
+        <div class="sizes">
+          <figure class="size s256"><div class="tile"><img src="icons/02-tailors-needle.svg" width="256" height="256" alt="Tailor's needle at 256 pixels"></div><figcaption>256 px</figcaption></figure>
+          <figure class="size s64"><div class="tile"><img src="icons/02-tailors-needle.svg" width="64" height="64" alt="Tailor's needle at 64 pixels"></div><figcaption>64 px</figcaption></figure>
+          <figure class="size s32"><div class="tile"><img src="icons/02-tailors-needle.svg" width="32" height="32" alt="Tailor's needle at 32 pixels"></div><figcaption>32 px</figcaption></figure>
+          <figure class="size s16"><div class="tile"><img src="icons/02-tailors-needle.svg" width="16" height="16" alt="Tailor's needle at 16 pixels"></div><figcaption>16 px</figcaption></figure>
+        </div>
+      </article>
+
+      <article class="mark">
+        <div class="mark-copy">
+          <div class="mark-no">03</div>
+          <h3>Two arrows</h3>
+          <p>Two reviewers entering from opposite corners and meeting in the middle. A debate that resolves into one answer.</p>
+          <div class="pairs">Pairs with <b>Trueseam</b>, <b>Factfold</b>, <b>Avow</b></div>
+          <div class="swatches"><i style="--s:#101d32"></i><i style="--s:#9eb1fd"></i><i style="--s:#eee1c8"></i></div>
+        </div>
+        <div class="sizes">
+          <figure class="size s256"><div class="tile"><img src="icons/03-two-arrows.svg" width="256" height="256" alt="Two arrows at 256 pixels"></div><figcaption>256 px</figcaption></figure>
+          <figure class="size s64"><div class="tile"><img src="icons/03-two-arrows.svg" width="64" height="64" alt="Two arrows at 64 pixels"></div><figcaption>64 px</figcaption></figure>
+          <figure class="size s32"><div class="tile"><img src="icons/03-two-arrows.svg" width="32" height="32" alt="Two arrows at 32 pixels"></div><figcaption>32 px</figcaption></figure>
+          <figure class="size s16"><div class="tile"><img src="icons/03-two-arrows.svg" width="16" height="16" alt="Two arrows at 16 pixels"></div><figcaption>16 px</figcaption></figure>
+        </div>
+      </article>
+
+      <article class="mark">
+        <div class="mark-copy">
+          <div class="mark-no">04</div>
+          <h3>Truth seal</h3>
+          <p>A stamped wax seal with a check pressed into it. Approval as a physical act, not a green toggle.</p>
+          <div class="pairs">Pairs with <b>Verity</b>, <b>Avow</b>, <b>Troth</b></div>
+          <div class="swatches"><i style="--s:#311513"></i><i style="--s:#eddbb9"></i><i style="--s:#6f2b23"></i></div>
+        </div>
+        <div class="sizes">
+          <figure class="size s256"><div class="tile"><img src="icons/04-truth-seal.svg" width="256" height="256" alt="Truth seal at 256 pixels"></div><figcaption>256 px</figcaption></figure>
+          <figure class="size s64"><div class="tile"><img src="icons/04-truth-seal.svg" width="64" height="64" alt="Truth seal at 64 pixels"></div><figcaption>64 px</figcaption></figure>
+          <figure class="size s32"><div class="tile"><img src="icons/04-truth-seal.svg" width="32" height="32" alt="Truth seal at 32 pixels"></div><figcaption>32 px</figcaption></figure>
+          <figure class="size s16"><div class="tile"><img src="icons/04-truth-seal.svg" width="16" height="16" alt="Truth seal at 16 pixels"></div><figcaption>16 px</figcaption></figure>
+        </div>
+      </article>
+
+      <article class="mark">
+        <div class="mark-copy">
+          <div class="mark-no">05</div>
+          <h3>One page fold</h3>
+          <p>One crisp sheet ahead of two ghost sheets. Exactly one page, and no shrinking the type to get there.</p>
+          <div class="pairs">Pairs with <b>Factfold</b>, <b>Kempt</b>, <b>Selvage</b></div>
+          <div class="swatches"><i style="--s:#101d32"></i><i style="--s:#f1e7d4"></i><i style="--s:#9eb1fd"></i></div>
+        </div>
+        <div class="sizes">
+          <figure class="size s256"><div class="tile"><img src="icons/05-one-page-fold.svg" width="256" height="256" alt="One page fold at 256 pixels"></div><figcaption>256 px</figcaption></figure>
+          <figure class="size s64"><div class="tile"><img src="icons/05-one-page-fold.svg" width="64" height="64" alt="One page fold at 64 pixels"></div><figcaption>64 px</figcaption></figure>
+          <figure class="size s32"><div class="tile"><img src="icons/05-one-page-fold.svg" width="32" height="32" alt="One page fold at 32 pixels"></div><figcaption>32 px</figcaption></figure>
+          <figure class="size s16"><div class="tile"><img src="icons/05-one-page-fold.svg" width="16" height="16" alt="One page fold at 16 pixels"></div><figcaption>16 px</figcaption></figure>
+        </div>
+      </article>
+
+      <article class="mark">
+        <div class="mark-copy">
+          <div class="mark-no">06</div>
+          <h3>True compass</h3>
+          <p>A compass needle settled on the posting. Aim and direction, not decoration. The clay half keeps it from feeling nautical.</p>
+          <div class="pairs">Pairs with <b>Plumb</b>, <b>Sartor</b>, <b>Trued</b></div>
+          <div class="swatches"><i style="--s:#0d2a21"></i><i style="--s:#f6edda"></i><i style="--s:#c07f61"></i></div>
+        </div>
+        <div class="sizes">
+          <figure class="size s256"><div class="tile"><img src="icons/06-true-compass.svg" width="256" height="256" alt="True compass at 256 pixels"></div><figcaption>256 px</figcaption></figure>
+          <figure class="size s64"><div class="tile"><img src="icons/06-true-compass.svg" width="64" height="64" alt="True compass at 64 pixels"></div><figcaption>64 px</figcaption></figure>
+          <figure class="size s32"><div class="tile"><img src="icons/06-true-compass.svg" width="32" height="32" alt="True compass at 32 pixels"></div><figcaption>32 px</figcaption></figure>
+          <figure class="size s16"><div class="tile"><img src="icons/06-true-compass.svg" width="16" height="16" alt="True compass at 16 pixels"></div><figcaption>16 px</figcaption></figure>
+        </div>
+      </article>
+
+      <article class="mark">
+        <div class="mark-copy">
+          <div class="mark-no">07</div>
+          <h3>T monogram</h3>
+          <p>A geometric T built like a rule and a stem. Quiet enough for a taskbar, and a system that can carry any initial later.</p>
+          <div class="pairs">Pairs with <b>Trued</b>, <b>Troth</b>, <b>Trua</b>, <b>Trueseam</b></div>
+          <div class="swatches"><i style="--s:#121317"></i><i style="--s:#9eb1fd"></i><i style="--s:#d3dcff"></i></div>
+        </div>
+        <div class="sizes">
+          <figure class="size s256"><div class="tile"><img src="icons/07-t-monogram.svg" width="256" height="256" alt="T monogram at 256 pixels"></div><figcaption>256 px</figcaption></figure>
+          <figure class="size s64"><div class="tile"><img src="icons/07-t-monogram.svg" width="64" height="64" alt="T monogram at 64 pixels"></div><figcaption>64 px</figcaption></figure>
+          <figure class="size s32"><div class="tile"><img src="icons/07-t-monogram.svg" width="32" height="32" alt="T monogram at 32 pixels"></div><figcaption>32 px</figcaption></figure>
+          <figure class="size s16"><div class="tile"><img src="icons/07-t-monogram.svg" width="16" height="16" alt="T monogram at 16 pixels"></div><figcaption>16 px</figcaption></figure>
+        </div>
+      </article>
+
+      <article class="mark">
+        <div class="mark-copy">
+          <div class="mark-no">08</div>
+          <h3>Plumb line</h3>
+          <p>A plumb line and bob, the oldest test of true vertical. Precision with no ornament, and the cleanest shape at 16 px.</p>
+          <div class="pairs">Pairs with <b>Plumb</b>, <b>Troth</b>, <b>Kempt</b></div>
+          <div class="swatches"><i style="--s:#18191e"></i><i style="--s:#ece5d5"></i><i style="--s:#c9c0aa"></i></div>
+        </div>
+        <div class="sizes">
+          <figure class="size s256"><div class="tile"><img src="icons/08-plumb-line.svg" width="256" height="256" alt="Plumb line at 256 pixels"></div><figcaption>256 px</figcaption></figure>
+          <figure class="size s64"><div class="tile"><img src="icons/08-plumb-line.svg" width="64" height="64" alt="Plumb line at 64 pixels"></div><figcaption>64 px</figcaption></figure>
+          <figure class="size s32"><div class="tile"><img src="icons/08-plumb-line.svg" width="32" height="32" alt="Plumb line at 32 pixels"></div><figcaption>32 px</figcaption></figure>
+          <figure class="size s16"><div class="tile"><img src="icons/08-plumb-line.svg" width="16" height="16" alt="Plumb line at 16 pixels"></div><figcaption>16 px</figcaption></figure>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+  <section class="section" id="names">
+    <div class="section-head names-head">
+      <div>
+        <div class="kicker">02 / Names</div>
+        <h2>Twelve names</h2>
+      </div>
+      <p>Three styles: short words, real words with a useful meaning, and compounds. Pronunciation is plain English. Risk notes are a sanity check from memory, not a trademark search.</p>
+    </div>
+
+    <div class="name-grid">
+
+      <article class="name-card top">
+        <div class="card-top"><span class="rank">Top pick 1</span><span class="style">Real word</span></div>
+        <h3>Trued</h3>
+        <div class="pron">TROOD</div>
+        <p class="tagline">Made exact. Kept true.</p>
+        <p class="meaning">To true a line is to bring it into exact alignment, in a workshop or on a wheel. It is also the past tense of true, which is the whole promise in one syllable.</p>
+        <p class="risk"><span>RISK</span>No known resume or job product. Reads as a word, not a startup suffix.</p>
+        <div class="marks">Best marks <b>01</b><b>04</b><b>07</b><b>08</b></div>
+      </article>
+
+      <article class="name-card top">
+        <div class="card-top"><span class="rank">Top pick 2</span><span class="style">Compound</span></div>
+        <h3>Factfold</h3>
+        <div class="pron">FAKT-fold</div>
+        <p class="tagline">Every fact, folded into one page.</p>
+        <p class="meaning">The whole product in one image: a stack of true facts pressed down to a single sheet. Concrete, friendly, and easy to draw without a single letter.</p>
+        <p class="risk"><span>RISK</span>No known product. Slight risk of sounding like a folder or a file type, which is not fatal for a desktop app.</p>
+        <div class="marks">Best marks <b>03</b><b>05</b></div>
+      </article>
+
+      <article class="name-card top">
+        <div class="card-top"><span class="rank">Top pick 3</span><span class="style">Real word</span></div>
+        <h3>Sartor</h3>
+        <div class="pron">SAR-tor</div>
+        <p class="tagline">Cut to fit. Nothing invented.</p>
+        <p class="meaning">Latin for tailor, and the root of sartorial. It sounds like a small workshop with high standards, not a job board. The wordmark almost sets itself.</p>
+        <p class="risk"><span>RISK</span>No known resume product. Sartorius is a large lab equipment company in a different category; the shared root is unlikely to confuse.</p>
+        <div class="marks">Best marks <b>02</b><b>06</b></div>
+      </article>
+
+      <article class="name-card">
+        <div class="card-top"><span class="rank plain">04</span><span class="style">Short, archaic</span></div>
+        <h3>Troth</h3>
+        <div class="pron">TROTH</div>
+        <p class="tagline">Pledged to the truth.</p>
+        <p class="meaning">An old word for truth and for a solemn promise, as in pledging one's troth. It feels coined without being fake, and it is one syllable with a clean silhouette.</p>
+        <p class="risk"><span>RISK</span>Low. Obscure enough to be ownable. Some will hear truth, some will hear old fashioned, which is the point.</p>
+        <div class="marks">Best marks <b>04</b><b>07</b><b>08</b></div>
+      </article>
+
+      <article class="name-card">
+        <div class="card-top"><span class="rank plain">05</span><span class="style">Real word</span></div>
+        <h3>Plumb</h3>
+        <div class="pron">PLUM</div>
+        <p class="tagline">Straight down to what is true.</p>
+        <p class="meaning">A plumb line is the oldest instrument for finding true vertical. To plumb something is also to measure how deep it goes. Short, physical, and precise.</p>
+        <p class="risk"><span>RISK</span>Low. Plumb's is a veterinary drug reference, a different world. The spelling may need one beat of explanation.</p>
+        <div class="marks">Best marks <b>06</b><b>08</b></div>
+      </article>
+
+      <article class="name-card">
+        <div class="card-top"><span class="rank plain">06</span><span class="style">Real word</span></div>
+        <h3>Verity</h3>
+        <div class="pron">VAIR-ih-tee</div>
+        <p class="tagline">A resume you can stand behind.</p>
+        <p class="meaning">Truth as a quality, calm and classical. The most direct statement of the app's first rule, with a softer sound than Truth or Veritas.</p>
+        <p class="risk hot"><span>RISK</span>Moderate. Verity is used by background screening and security companies, so the recruiting space is crowded. Not a resume builder, but adjacent.</p>
+        <div class="marks">Best marks <b>01</b><b>04</b></div>
+      </article>
+
+      <article class="name-card">
+        <div class="card-top"><span class="rank plain">07</span><span class="style">Real word</span></div>
+        <h3>Selvage</h3>
+        <div class="pron">SEL-vij</div>
+        <p class="tagline">The edge that holds.</p>
+        <p class="meaning">The self finished edge of woven cloth that keeps it from unraveling. A quiet word for integrity at the boundary of a claim, and a good fit for the tailoring story.</p>
+        <p class="risk"><span>RISK</span>Low. Some spell it selvedge, and it is less instantly sayable than the top three. Very ownable.</p>
+        <div class="marks">Best marks <b>02</b><b>05</b></div>
+      </article>
+
+      <article class="name-card">
+        <div class="card-top"><span class="rank plain">08</span><span class="style">Compound</span></div>
+        <h3>Trueseam</h3>
+        <div class="pron">TROO-seem</div>
+        <p class="tagline">Two reviews. One clean seam.</p>
+        <p class="meaning">A seam that holds under strain, with no gap and no loose thread. It maps to the two model debate and to joining separate facts into one page.</p>
+        <p class="risk"><span>RISK</span>No known product. The most literal description of the pipeline, which is also its limit: it says craft more than truth.</p>
+        <div class="marks">Best marks <b>02</b><b>03</b></div>
+      </article>
+
+      <article class="name-card">
+        <div class="card-top"><span class="rank plain">09</span><span class="style">Real word</span></div>
+        <h3>Kempt</h3>
+        <div class="pron">KEMPT</div>
+        <p class="tagline">Tidy by proof.</p>
+        <p class="meaning">Neatly kept and trimmed. The opposite of a resume that has been stuffed and squeezed. Short, dry, and a little witty without trying to be cute.</p>
+        <p class="risk"><span>RISK</span>Low. A handful of small fashion and lifestyle brands use it. Nothing in software at scale.</p>
+        <div class="marks">Best marks <b>05</b><b>08</b></div>
+      </article>
+
+      <article class="name-card">
+        <div class="card-top"><span class="rank plain">10</span><span class="style">Real word</span></div>
+        <h3>Avow</h3>
+        <div class="pron">uh-VOW</div>
+        <p class="tagline">Say it. Prove it.</p>
+        <p class="meaning">To state something as true, openly and on the record. It matches the approval gate exactly: nothing is claimed until you say so.</p>
+        <p class="risk"><span>RISK</span>Low to moderate. Avow is used by a few healthcare and legal brands. No resume product.</p>
+        <div class="marks">Best marks <b>03</b><b>04</b></div>
+      </article>
+
+      <article class="name-card">
+        <div class="card-top"><span class="rank plain">11</span><span class="style">Coined</span></div>
+        <h3>Trua</h3>
+        <div class="pron">TROO-uh</div>
+        <p class="tagline">True, all the way down.</p>
+        <p class="meaning">A soft coinage from true. Two syllables, open vowels, and a shape that looks good in a wordmark. The least literal option in the set, and the easiest to own.</p>
+        <p class="risk"><span>RISK</span>Low to moderate. Close to a few small wellness and fintech names. Weakest literal meaning of the twelve.</p>
+        <div class="marks">Best marks <b>01</b><b>07</b></div>
+      </article>
+
+      <article class="name-card">
+        <div class="card-top"><span class="rank plain">12</span><span class="style">Compound</span></div>
+        <h3>Tailorbird</h3>
+        <div class="pron">TAY-lor-burd</div>
+        <p class="tagline">Stitched from what is true.</p>
+        <p class="meaning">A real bird that sews leaves together with plant thread. Warm, memorable, and a natural mascot if the app ever wants one. The friendliest option here.</p>
+        <p class="risk hot"><span>RISK</span>Moderate. It contains tailor, so it sits close to the current name, and a few small products use it. Best if you want warmth over precision.</p>
+        <div class="marks">Best marks <b>02</b><b>03</b></div>
+      </article>
+
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div>
+      <div class="kicker">If you want a shortcut</div>
+      <h3>Three ways to choose</h3>
+      <p>Want the plainest promise? Take <b>Trued</b>. Want the product inside the name? Take <b>Factfold</b>. Want the most premium wordmark? Take <b>Sartor</b>. Each one pairs cleanly with at least one mark above, so the identity can stay simple while the app grows.</p>
+    </div>
+    <div class="palette" aria-label="Palette">
+      <div class="sw"><i style="--s:#121317"></i><b>Near black</b></div>
+      <div class="sw"><i style="--s:#9eb1fd"></i><b>Periwinkle</b></div>
+      <div class="sw"><i style="--s:#ece5d5"></i><b>Bone</b></div>
+      <div class="sw"><i style="--s:#f0cf8c"></i><b>Brass</b></div>
+      <div class="sw"><i style="--s:#0f2a22"></i><b>Deep green</b></div>
+      <div class="sw"><i style="--s:#101d32"></i><b>Ink blue</b></div>
+      <div class="sw"><i style="--s:#311513"></i><b>Oxblood</b></div>
+      <div class="sw"><i style="--s:#c07f61"></i><b>Clay</b></div>
+    </div>
+    <p class="fine"><b>Proposal only.</b> Icons are hand drawn SVG on a 1024 grid and rendered at 512 px with Microsoft Edge. The app still runs as Resume Tailor; no application files were touched. Risk notes are a sanity check from memory, not legal or trademark advice.</p>
+  </footer>
+
+</div>
+</body>
+</html>

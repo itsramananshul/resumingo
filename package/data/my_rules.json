@@ -1,0 +1,41 @@
+{
+  "banned_titles": [
+    "engineering lead",
+    "tech lead",
+    "team lead",
+    "manager",
+    "head of",
+    "director"
+  ],
+  "banned_phrases": [
+    "leveraged",
+    "spearheaded",
+    "orchestrated",
+    "utilized",
+    "cutting edge",
+    "robust",
+    "seamless",
+    "synergy",
+    "passionate",
+    "dynamic",
+    "innovative solutions",
+    "quite",
+    "fairly",
+    "rather",
+    "somewhat",
+    "considerably",
+    "particularly"
+  ],
+  "protected_terms": {
+    "regional utility client": "never replace with the client's real name"
+  },
+  "hyphen_allow": [
+    "ESP32-S3",
+    "GPT-4o",
+    "AES-256-GCM",
+    "Wi-Fi"
+  ],
+  "max_keyword_repeats": 3,
+  "max_bullets_per_opening_verb": 2,
+  "show_scholarship_amounts": false
+}

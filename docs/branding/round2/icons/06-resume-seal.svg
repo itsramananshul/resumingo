@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc" style="--ink:#684232;--fold:#bf7c59;--badge-edge:#36221d">
+  <title id="title">Resume Seal</title>
+  <desc id="desc">A folded resume with a clay seal suggests a finished document backed by a factual profile.</desc>
+  <defs>
+    <linearGradient id="base" x2=".83" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#49322c"/>
+      <stop offset="1" stop-color="#211615"/>
+    </linearGradient>
+    <linearGradient id="paper" x2=".25" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff1dc"/>
+      <stop offset="1" stop-color="#edc5a5"/>
+    </linearGradient>
+    <linearGradient id="accent" x2=".38" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fbd8b7"/>
+      <stop offset="1" stop-color="#e4ac83"/>
+    </linearGradient>
+    <radialGradient id="light" cx=".19" cy=".08" r=".84">
+      <stop stop-color="#fff" stop-opacity=".11"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path d="M512 32C788 32 903 32 962 155C992 217 992 314 992 512C992 710 992 807 962 869C903 992 788 992 512 992C236 992 121 992 62 869C32 807 32 710 32 512C32 314 32 217 62 155C121 32 236 32 512 32Z" fill="url(#base)" stroke="#fff" stroke-opacity=".13" stroke-width="7"/>
+  <path d="M512 32C788 32 903 32 962 155C992 217 992 314 992 512C992 710 992 807 962 869C903 992 788 992 512 992C236 992 121 992 62 869C32 807 32 710 32 512C32 314 32 217 62 155C121 32 236 32 512 32Z" fill="url(#light)"/>
+  <g transform="translate(235 132)">
+  <path d="M54 0H362L536 174V705Q536 754 487 754H49Q0 754 0 705V49Q0 0 54 0Z" fill="#050713" opacity=".38" transform="translate(0 20)"/>
+  <path d="M54 0H362L536 174V705Q536 754 487 754H49Q0 754 0 705V49Q0 0 54 0Z" fill="url(#paper)" stroke="#fff" stroke-opacity=".27" stroke-width="5"/>
+  <path d="M362 0v133q0 41 41 41h133Z" fill="var(--fold)"/>
+  <g fill="var(--ink)">
+    <circle cx="140" cy="173" r="66"/>
+    <rect x="241" y="128" width="117" height="53" rx="22"/>
+    <rect x="241" y="207" width="96" height="36" rx="18" opacity=".66"/>
+    <rect x="76" y="313" width="383" height="26" rx="13" opacity=".29"/>
+    <circle cx="103" cy="423" r="26"/>
+    <circle cx="103" cy="540" r="26"/>
+    <circle cx="103" cy="657" r="26"/>
+    <rect x="165" y="397" width="294" height="52" rx="23"/>
+    <rect x="165" y="514" width="254" height="52" rx="23"/>
+    <rect x="165" y="631" width="188" height="52" rx="23"/>
+  </g>
+</g><path d="m644 767-35 123 64-24 47 48 34-131m-18-10 45 127 37-50 63 8-58-111" fill="#c48260"/><circle cx="742" cy="758" r="135" fill="#050713" opacity=".45"/><circle cx="742" cy="743" r="123" fill="url(#accent)" stroke="var(--badge-edge)" stroke-width="23"/><circle cx="742" cy="743" r="69" fill="none" stroke="#75442f" stroke-width="23"/><circle cx="742" cy="743" r="22" fill="#75442f"/>
+</svg>

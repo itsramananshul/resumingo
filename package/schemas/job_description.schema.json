@@ -1,0 +1,124 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "job_title": {
+      "type": "string"
+    },
+    "company": {
+      "type": "string"
+    },
+    "location": {
+      "type": "string"
+    },
+    "work_model": {
+      "type": "string",
+      "enum": [
+        "onsite",
+        "hybrid",
+        "remote",
+        "unknown"
+      ]
+    },
+    "role_level": {
+      "type": "string",
+      "enum": [
+        "intern",
+        "co-op",
+        "new_grad",
+        "junior",
+        "mid",
+        "senior",
+        "unknown"
+      ]
+    },
+    "graduation_window": {
+      "type": "string",
+      "description": "Exact requirement text, or empty string"
+    },
+    "education_requirements": {
+      "type": "string"
+    },
+    "work_authorization": {
+      "type": "string"
+    },
+    "hard_skills": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "term": {
+            "type": "string"
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "importance": {
+            "type": "string",
+            "enum": [
+              "required",
+              "preferred",
+              "mentioned"
+            ]
+          },
+          "frequency": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "term",
+          "aliases",
+          "importance",
+          "frequency"
+        ]
+      }
+    },
+    "skill_clusters": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "soft_skills": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "other_keywords": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ats_vendor_guess": {
+      "type": "string",
+      "description": "From the apply URL if given: workday, greenhouse, lever, icims, taleo, ashby, smartrecruiters, workable, successfactors, unknown"
+    },
+    "summary": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "job_title",
+    "company",
+    "location",
+    "work_model",
+    "role_level",
+    "graduation_window",
+    "education_requirements",
+    "work_authorization",
+    "hard_skills",
+    "skill_clusters",
+    "soft_skills",
+    "other_keywords",
+    "ats_vendor_guess",
+    "summary"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JobDescription"
+}

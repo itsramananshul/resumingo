@@ -1,0 +1,182 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "fit_warning": {
+      "type": "string",
+      "description": "Empty unless the job is a poor fit"
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "good",
+              "almost",
+              "needs_work",
+              "blocked",
+              "info"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fixes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "reason",
+          "evidence",
+          "fixes"
+        ]
+      }
+    },
+    "keywords": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "term": {
+            "type": "string"
+          },
+          "importance": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "addable",
+              "gap"
+            ]
+          },
+          "where": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "term",
+          "importance",
+          "status",
+          "where"
+        ]
+      }
+    },
+    "top_changes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "skills_to_learn": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "skill": {
+            "type": "string"
+          },
+          "how_to_gain": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill",
+          "how_to_gain"
+        ]
+      }
+    },
+    "eligibility": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "requirement": {
+            "type": "string"
+          },
+          "meets": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no",
+              "unknown"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "requirement",
+          "meets",
+          "note"
+        ]
+      }
+    },
+    "employer_views": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "workday_grade": {
+          "type": "string",
+          "enum": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ]
+        },
+        "greenhouse_tier": {
+          "type": "string",
+          "enum": [
+            "Strong",
+            "Good",
+            "Partial",
+            "Limited"
+          ]
+        },
+        "match_rate_percent": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "workday_grade",
+        "greenhouse_tier",
+        "match_rate_percent"
+      ]
+    }
+  },
+  "required": [
+    "fit_warning",
+    "checks",
+    "keywords",
+    "top_changes",
+    "skills_to_learn",
+    "eligibility",
+    "employer_views"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AtsReport"
+}

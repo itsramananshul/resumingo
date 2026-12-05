@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Resumoth mascot</title>
+  <desc id="desc">A periwinkle moth spreads its wings around a one-page resume.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#121317" stroke-width="6">
+      <path fill="#7186dd" d="M122 133C89 116 29 126 27 168c-2 29 31 46 60 29 22-13 31-26 41-49 10 23 19 36 41 49 29 17 62 0 60-29-2-42-62-52-95-35z"/>
+      <path fill="#9eb1fd" d="M128 113C94 60 65 43 29 39 14 37 10 48 14 64c10 44 30 77 66 84 19 4 34-1 48-13 14 12 29 17 48 13 36-7 56-40 66-84 4-16 0-27-15-25-36 4-65 21-99 74Z"/>
+      <path fill="#dce4ff" d="M37 66c19 5 32 14 43 28-22 3-38-8-43-28Zm182 0c-19 5-32 14-43 28 22 3 38-8 43-28Z" stroke="none"/>
+      <path fill="none" d="M113 104c0-20-12-34-25-39m55 39c0-20 12-34 25-39"/>
+      <circle cx="87" cy="64" r="7" fill="#dce4ff"/>
+      <circle cx="169" cy="64" r="7" fill="#dce4ff"/>
+      <path fill="#dce4ff" d="M90 132c0-21 15-34 38-34s38 13 38 34c0 20-15 35-38 35s-38-15-38-35Z"/>
+      <path fill="#fffdf8" d="M104 160h37l20 20v35a8 8 0 0 1-8 8h-49a8 8 0 0 1-8-8v-47a8 8 0 0 1 8-8Z"/>
+      <path fill="none" d="M141 161v19h19m-47 9h16m-16 13h30" stroke-width="4"/>
+      <path fill="none" d="m92 170 10 9m62-9-10 9"/>
+    </g>
+    <circle cx="115" cy="129" r="5" fill="#121317"/>
+    <circle cx="141" cy="129" r="5" fill="#121317"/>
+    <path d="M124 139q4 5 8 0" fill="none" stroke="#121317" stroke-width="3"/>
+  </g>
+</svg>

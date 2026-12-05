@@ -1,0 +1,32 @@
+{
+  "summary": "Found one new Campus Lantern fact: a Chrome extension that lets students save events. I need the real user figure and what kind of number it is before adding it.",
+  "proposals": [
+    {
+      "id": "p_lantern_extension",
+      "action": "add_fact",
+      "target": "fact:B13",
+      "summary": "Add the Campus Lantern Chrome extension fact",
+      "before": null,
+      "after": "Built a Chrome extension for Campus Lantern that lets students save events.",
+      "fact": {
+        "id_suggestion": "B13",
+        "section": "Campus Lantern",
+        "text": "Built a Chrome extension for Campus Lantern that lets students save events.",
+        "numbers": [],
+        "source": {
+          "type": "brain_dump",
+          "ref": "note_0001",
+          "quote": "I also made a chrome extension for Campus Lantern that lets students save events"
+        }
+      },
+      "reason": "A new, checkable fact about a Campus Lantern Chrome extension. No number is proposed because the note does not give one.",
+      "confidence": "high",
+      "questions": [
+        "How many users did the extension get, and are those installs, active users, or waitlist registrations?"
+      ]
+    }
+  ],
+  "questions": [
+    "How many users did the Chrome extension get, and are those installs, active users, or waitlist registrations?"
+  ]
+}

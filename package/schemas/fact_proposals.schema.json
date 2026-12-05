@@ -1,0 +1,173 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "summary": {
+      "type": "string"
+    },
+    "proposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "add_fact",
+              "update_fact",
+              "archive_fact",
+              "update_identity",
+              "add_skill",
+              "move_skill",
+              "remove_skill",
+              "update_rule",
+              "update_ats_rules",
+              "update_check_weight",
+              "update_setting",
+              "update_style_rule",
+              "edit_run_bullet",
+              "pin_bullet",
+              "unpin_bullet",
+              "update_template_knob",
+              "set_base_resume",
+              "start_run",
+              "rerun_step"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "description": "What it changes: fact:O12, identity.education.gpa, skills.verified, rules.banned_titles, ats_rules, checks.hard_skills_keywords.weight, settings.debate.max_rounds, run.<id>.experience[0].bullets[2], knob:line_spacing"
+          },
+          "summary": {
+            "type": "string",
+            "description": "One line, plain words"
+          },
+          "before": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Exact current value or text, null if new"
+          },
+          "after": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Exact new value or text, null if removing"
+          },
+          "fact": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id_suggestion": {
+                "type": "string",
+                "description": "Suggested fact ID, for example O24 or P3. The app assigns the final ID."
+              },
+              "section": {
+                "type": "string",
+                "description": "Profile section, for example 'Cedar Ridge Labs', 'Projects/Task Harbor', 'Education', 'Awards'"
+              },
+              "text": {
+                "type": "string",
+                "description": "One atomic, verifiable fact in plain words"
+              },
+              "numbers": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "source": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "resume",
+                      "brain_dump",
+                      "chat",
+                      "seed",
+                      "manual"
+                    ]
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Resume file name, brain dump entry id, or chat message id"
+                  },
+                  "quote": {
+                    "type": "string",
+                    "description": "Exact words from the source that support this proposal"
+                  }
+                },
+                "required": [
+                  "type",
+                  "ref",
+                  "quote"
+                ]
+              }
+            },
+            "required": [
+              "id_suggestion",
+              "section",
+              "text",
+              "numbers",
+              "source"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Ask instead of guessing when anything is unclear"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "target",
+          "summary",
+          "before",
+          "after",
+          "fact",
+          "reason",
+          "confidence",
+          "questions"
+        ]
+      }
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "summary",
+    "proposals",
+    "questions"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FactProposals"
+}

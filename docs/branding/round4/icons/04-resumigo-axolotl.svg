@@ -1,0 +1,18 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Resumigo app icon</title>
+  <desc id="desc">A smiling golden axolotl with coral gills hugs a cream resume.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="4" width="248" height="248" rx="56" fill="#fae6bd"/>
+    <g stroke="#412b24" stroke-width="8.5">
+      <path fill="#ee966b" d="M66 135c-22 3-37-1-43-10-7-9 1-16 15-15L20 94c-10-10-3-19 9-16l18 6-10-17c-6-11 2-17 12-12 18 8 31 26 34 41Zm124 0c22 3 37-1 43-10 7-9-1-16-15-15l18-16c10-10 3-19-9-16l-18 6 10-17c6-11-2-17-12-12-18 8-31 26-34 41Z"/>
+      <path fill="#f4b972" d="M97 129h60c21 10 35 31 32 50-2 22-26 34-62 34-34 0-59-12-61-34-2-19 10-40 31-50Z"/>
+      <path fill="#ffd19a" d="M56 109c0-38 29-62 72-62 42 0 72 24 72 62 0 31-28 46-72 46s-72-15-72-46Z"/>
+      <path fill="#ffe5b6" stroke="none" d="M69 118c14 8 32 12 59 12 28 0 46-4 59-12-7 19-28 27-59 27s-52-8-59-27Z"/>
+      <circle cx="98" cy="101" r="8.5" fill="#412b24" stroke="none"/>
+      <circle cx="158" cy="101" r="8.5" fill="#412b24" stroke="none"/>
+      <path d="M117 112q11 12 22 0" fill="none" stroke-width="6.5"/>
+      <path fill="#fffbef" d="M103 156h35l15 14v29h-50Z"/>
+      <path d="M116 179h25" fill="none" stroke-width="5.5"/>
+    </g>
+  </g>
+</svg>

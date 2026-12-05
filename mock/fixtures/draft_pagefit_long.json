@@ -1,0 +1,159 @@
+{
+  "summary": null,
+  "education": {
+    "school": "Lakeview State University",
+    "location": "Lakeview, OR",
+    "degree_line": "B.S. Computer Science | GPA: 3.71",
+    "date": "Expected June 2029",
+    "bullets": [
+      {
+        "text": "Dean's List, Fall 2025; North Shore Computing Scholarship and Lakeview Access Scholarship.",
+        "facts": ["E3", "E4"]
+      }
+    ]
+  },
+  "experience": [
+    {
+      "org": "Cedar Ridge Labs",
+      "location": "Lakeview, OR",
+      "title": "Software Engineer",
+      "dates": "February 2026 to October 2026",
+      "bullets": [
+        {
+          "text": "Designed and engineered Dockworks, a sensor data gateway connecting field devices to a shared API, with reusable adapters and a release checklist for product, networking and deployment teams.",
+          "facts": ["O1", "O2"]
+        },
+        {
+          "text": "Conceived and built PipeSketch, a visual editor for sensor validation workflows with the Rill compiler and bytecode VM in Rust, compiled to WebAssembly, cutting sample workflow creation from **34 to under 8 minutes** in internal demonstrations, backed by about **320** automated tests, with structured diagnostics that trace runtime failures to the exact source line.",
+          "facts": ["O5", "O6", "O7", "O9"]
+        },
+        {
+          "text": "Built Beacon Queue, a job queue for sensor imports with scoped authorization, signed requests, worker isolation and audit logs, reducing unsafe execution risk by **24%** in internal policy tests and cutting setup from **22 to under 4 minutes** with a single binary.",
+          "facts": ["O11", "O12", "O13"]
+        },
+        {
+          "text": "Exposed **64** API routes across **9** Rust crates and **24** versioned releases for Beacon Queue, the sensor import queue.",
+          "facts": ["O14"]
+        },
+        {
+          "text": "Conducted adversarial security audits and drove remediation for access tokens, worker boundaries and release artifacts, establishing automated security validation and signed releases for **4** platform targets.",
+          "facts": ["O15", "O16"]
+        },
+        {
+          "text": "Developed an **18 page** operations console (OIDC and SAML SSO, RBAC, device topology, telemetry) and **5** monitoring tools across **12** deployments exposing **48** device endpoints, powering sensor monitoring demonstrations for a regional utility client.",
+          "facts": ["O17", "O19", "O21"]
+        }
+      ]
+    },
+    {
+      "org": "Campus Lantern",
+      "location": "Lakeview, OR",
+      "title": "Founder",
+      "dates": "June 2026 to Present",
+      "bullets": [
+        {
+          "text": "Founded and built an equipment lending platform for campus clubs across web, iOS and Android, with reservations, pickup reminders and an inventory search on one shared backend.",
+          "facts": ["B1"]
+        },
+        {
+          "text": "Launched on web with iOS TestFlight and Android test builds, with **2,430** passing automated tests in launch readiness; generated **46** waitlist registrations from **310+** clicks following a Lakeview Demo Night pitch.",
+          "facts": ["B4", "B5", "B6"]
+        },
+        {
+          "text": "Designed a centralized PostgreSQL backend with granular authorization, student email verification and inventory moderation, running on **3** self managed servers with containers, private Git hosting, nightly backups and documented recovery drills.",
+          "facts": ["B3", "B7", "B12"]
+        },
+        {
+          "text": "Designed and implemented a ranking algorithm that prioritizes available equipment by pickup location and item category and excludes items flagged for maintenance.",
+          "facts": ["B8"]
+        },
+        {
+          "text": "Engineered Lantern Sync, an end to end encrypted inventory export shared between web, iOS and Android check in stations using a short pairing code.",
+          "facts": ["B9"]
+        },
+        {
+          "text": "Built real time messaging, notifications, event ticketing with QR check in, roommate discovery and searchable campus discovery across US and Indian directories.",
+          "facts": ["B10"]
+        }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "name": "Task Harbor | Local Automation Toolkit",
+      "date": "January 2026 to Present",
+      "subtitle": "Local Automation Toolkit",
+      "bullets": [
+        {
+          "text": "Designed and built a local automation toolkit for recurring document and file tasks, integrating **32+** commands across a browser extension, a desktop app and a command line interface, with scheduled jobs, progress reporting and retries after interruptions.",
+          "facts": ["A1", "A2", "A3"]
+        },
+        {
+          "text": "Engineered a searchable index of **620+** meeting notes and issue summaries across **3** source folders, using Qdrant vector retrieval, hybrid search, semantic reranking and incremental indexing.",
+          "facts": ["A4", "A5"]
+        },
+        {
+          "text": "Shipped Harbor Desktop for Windows and macOS with authenticated terminal and file access, supervised execution and SSO, and built an ESP32-S3 dictation shortcut with wake word detection and **2 to 4 seconds** to first audio.",
+          "facts": ["A7", "A8"]
+        }
+      ]
+    },
+    {
+      "name": "TrailWatch Maps | Trail Conditions & Route Planning",
+      "date": "November 2026",
+      "subtitle": "Ridge Code Sprint 2026 | Mapping Award",
+      "bullets": [
+        {
+          "text": "Designed and built a park conditions map combining elevation rasters, GeoTIFF imagery and ranger reports, with a web dashboard and native SwiftUI app for field reporting.",
+          "facts": ["G1", "G2", "G3"]
+        },
+        {
+          "text": "Implemented graph routing over OpenStreetMap data that excludes closed trails and returns partial routes when condition reports are missing; deployed the backend on Vultr.",
+          "facts": ["G4", "G5"]
+        }
+      ]
+    },
+    {
+      "name": "LabPad | Interactive Physics Lab Notebook",
+      "date": "2026",
+      "subtitle": "Workshop Jam 2026 | Learning Tools Award",
+      "bullets": [
+        {
+          "text": "Built a physics lab notebook with adjustable simulations and charts for classroom experiments.",
+          "facts": ["C1"]
+        },
+        {
+          "text": "Validated the notebook with **84** test cases covering equation rendering, synchronized controls and simulation playback.",
+          "facts": ["C2", "C3"]
+        }
+      ]
+    },
+    {
+      "name": "VisitLog | Community Care Check In Prototype",
+      "date": "March 2026",
+      "subtitle": "Civic Build Day 2026 | Runner up, Community Care Track",
+      "bullets": [
+        {
+          "text": "Worked with designers and volunteers during a **16 hour** build to prototype accessible check in forms and a review dashboard.",
+          "facts": ["V2"]
+        },
+        {
+          "text": "In prototype demonstrations, intake went from **7 minutes to under 2 minutes** and staff review from **6 minutes to under 90 seconds**, using Next.js, React, TypeScript, Supabase and OpenCV across **18** API routes.",
+          "facts": ["V3", "V4"]
+        }
+      ]
+    }
+  ],
+  "awards": [
+    { "label": "Workshop Jam 2026", "text": "Learning Tools Award (LabPad)" },
+    { "label": "Civic Build Day 2026", "text": "Runner up, Community Care Track (VisitLog)" },
+    { "label": "Lakeview Demo Series", "text": "Demo Showcase Selection (VisitLog)" }
+  ],
+  "skills": [
+    { "label": "Languages", "items": "Python, Rust, TypeScript, JavaScript, C, C++, Swift, Kotlin, Go, SQL, Bash" },
+    { "label": "Frameworks & Development", "items": "React, Next.js, Vue, Node.js, FastAPI, Axum, SwiftUI, Jetpack Compose, Electron" },
+    { "label": "Systems & Infrastructure", "items": "Linux, Docker, Git, CI/CD, libp2p, WebAssembly, PostgreSQL, Supabase, Qdrant, Cloudflare, Vultr" },
+    { "label": "Search & Access Control", "items": "MCP, semantic retrieval, OAuth 2.0, OIDC, SAML, RBAC" }
+  ],
+  "notes": "Extended baseline with four projects and six bullets per role, which compiles past one page and needs the page fit pass."
+}

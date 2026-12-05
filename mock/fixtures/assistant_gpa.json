@@ -1,0 +1,20 @@
+{
+  "message": "Here is a proposal to update your GPA to 3.6. One question first: is 3.6 your term GPA this semester, or the cumulative GPA that goes on the resume? The resume carries your cumulative GPA, so I want to be sure before this lands.",
+  "proposals": [
+    {
+      "id": "p_gpa_3_6",
+      "action": "update_identity",
+      "target": "identity.education.gpa",
+      "summary": "Update GPA to 3.6",
+      "before": "3.71",
+      "after": "3.6",
+      "fact": null,
+      "reason": "You said you got a 3.6 this semester. I am proposing the update but flagging that the resume shows the cumulative GPA.",
+      "confidence": "medium",
+      "questions": ["Is 3.6 the term GPA this semester or the cumulative GPA that goes on the resume?"]
+    }
+  ],
+  "needs_clarification": [
+    "Is 3.6 the term GPA this semester, or the cumulative GPA that goes on the resume?"
+  ]
+}

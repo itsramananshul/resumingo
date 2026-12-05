@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Vitakite app icon</title>
+  <desc id="desc">A smiling kite made from a folded resume flies on a thread with ribbon ties.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="4" width="248" height="248" rx="56" fill="#29428c"/>
+    <path d="M132 165q-21 28 19 38l29-6q16-2 23 11" fill="none" stroke="#f4bf5a" stroke-width="11"/>
+    <path fill="#f6ebd1" d="M120 32 51 109l82 74 78-83Z"/>
+    <path fill="#7ea3f7" d="m120 32 9 76 82-8Z"/>
+    <path fill="#a5bdf8" d="m129 108 4 75 78-83Z"/>
+    <path d="M99 111h0m56-4h0m-35 20q11 13 22-2" fill="none" stroke="#192747" stroke-width="11"/>
+  </g>
+</svg>

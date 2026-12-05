@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc" style="--ink:#29335c;--fold:#7285cb;--badge-edge:#171b2b">
+  <title id="title">Merged Resume</title>
+  <desc id="desc">Two overlapping pages converge on a single finished resume, echoing the two reviewers.</desc>
+  <defs>
+    <linearGradient id="base" x2=".83" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#30374e"/>
+      <stop offset="1" stop-color="#121317"/>
+    </linearGradient>
+    <linearGradient id="paper" x2=".25" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#dee5ff"/>
+      <stop offset="1" stop-color="#9eb1fd"/>
+    </linearGradient>
+    <linearGradient id="accent" x2=".38" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#cad5ff"/>
+      <stop offset="1" stop-color="#8da4ff"/>
+    </linearGradient>
+    <radialGradient id="light" cx=".19" cy=".08" r=".84">
+      <stop stop-color="#fff" stop-opacity=".11"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path d="M512 32C788 32 903 32 962 155C992 217 992 314 992 512C992 710 992 807 962 869C903 992 788 992 512 992C236 992 121 992 62 869C32 807 32 710 32 512C32 314 32 217 62 155C121 32 236 32 512 32Z" fill="url(#base)" stroke="#fff" stroke-opacity=".13" stroke-width="7"/>
+  <path d="M512 32C788 32 903 32 962 155C992 217 992 314 992 512C992 710 992 807 962 869C903 992 788 992 512 992C236 992 121 992 62 869C32 807 32 710 32 512C32 314 32 217 62 155C121 32 236 32 512 32Z" fill="url(#light)"/>
+  <g transform="translate(159 171) rotate(-9 270 350)">
+    <rect x="0" y="0" width="526" height="666" rx="54" fill="#667bc0" stroke="#a2b3ef" stroke-width="11"/>
+    <circle cx="105" cy="140" r="42" fill="#c6d2ff"/>
+    <path d="M82 253h164M82 354h164M82 455h164" stroke="#c6d2ff" stroke-width="34" stroke-linecap="round"/>
+  </g><g transform="translate(298 133)">
+  <path d="M52 0H484Q536 0 536 52V702Q536 754 484 754H52Q0 754 0 702V52Q0 0 52 0Z" fill="#050713" opacity=".38" transform="translate(0 20)"/>
+  <path d="M52 0H484Q536 0 536 52V702Q536 754 484 754H52Q0 754 0 702V52Q0 0 52 0Z" fill="url(#paper)" stroke="#fff" stroke-opacity=".27" stroke-width="5"/>
+  
+  <g fill="var(--ink)">
+    <circle cx="140" cy="173" r="66"/>
+    <rect x="241" y="128" width="207" height="53" rx="22"/>
+    <rect x="241" y="207" width="148" height="36" rx="18" opacity=".66"/>
+    <rect x="76" y="313" width="383" height="26" rx="13" opacity=".29"/>
+    <circle cx="103" cy="423" r="26"/>
+    <circle cx="103" cy="540" r="26"/>
+    <circle cx="103" cy="657" r="26"/>
+    <rect x="165" y="397" width="294" height="52" rx="23"/>
+    <rect x="165" y="514" width="254" height="52" rx="23"/>
+    <rect x="165" y="631" width="188" height="52" rx="23"/>
+  </g>
+</g>
+</svg>

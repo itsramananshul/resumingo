@@ -1,0 +1,20 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Resumingo Courier mascot</title>
+  <desc id="desc">A rose flamingo balances on one leg and carries a one-page resume in its beak.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#39222f" stroke-width="6">
+      <path d="m111 178 29 23-25 21m-21-46-6 49m-8 0h27" fill="none"/>
+      <path d="m111 178 29 23-25 21m-21-46-6 49" fill="none" stroke="#c0597b" stroke-width="2.5"/>
+      <path fill="#ee8eaa" d="M126 157c-14 1-24-6-26-18 19-4 34-15 38-27 5-14-6-20-13-31-12-18-4-40 16-48 20-8 44 0 51 17 10 23-11 37-33 32 13 13 13 29 5 47-8 18-22 27-38 28Z"/>
+      <path fill="#ffbdd0" stroke="none" d="M137 70c14-19 33-22 49-16 3 15-11 22-29 19l-10-3 8 13c11 14 9 33-2 48l-10-5c10-15 7-29-1-39-5-7-6-12-5-17Z"/>
+      <path fill="#ee8eaa" d="M130 133c13-3 23-9 31-17 10 34-18 65-59 69-32 3-53-12-65-32l-16-23c-2-3 1-6 4-4l25 10-3-11 26 10c20-8 39-5 57-2Z"/>
+      <path fill="#d95e88" d="M55 152c17-13 38-14 65-6-14 26-45 32-63 17" stroke-width="5"/>
+      <path d="M69 157c10 1 20-1 29-5" fill="none" stroke="#f5a8be" stroke-width="4"/>
+      <path fill="#fffbef" d="m188 77 31 2 14 15-3 40-44-3Z"/>
+      <path d="m219 79-1 15h15m-36 9 21 1m-22 10 15 1" fill="none" stroke-width="3.5"/>
+      <path fill="#ffeddc" d="M181 52c12 1 24 7 29 16l-11 13c-10-7-19-8-26-9Z"/>
+      <path fill="#39222f" d="M204 61c10 4 15 14 11 23-2 6-7 8-12 8 2-5 0-9-4-11-2-7 0-14 5-20Z" stroke-width="4"/>
+      <circle cx="160" cy="53" r="5.6" fill="#39222f" stroke="none"/>
+    </g>
+  </g>
+</svg>

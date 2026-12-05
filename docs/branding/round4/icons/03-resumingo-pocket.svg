@@ -1,0 +1,16 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Resumingo Pocket app icon</title>
+  <desc id="desc">A coral flamingo winks with a cream resume tucked under its wing.</desc>
+  <g transform="scale(4)" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="4" width="248" height="248" rx="56" fill="#f7e1d6"/>
+    <g stroke="#44252e" stroke-width="8.5">
+      <path fill="#f08c87" d="M107 144c-8-9-12-20-10-31-26 2-51-14-51-40 0-23 20-40 47-44l-2-9c13 1 22 7 26 12l8-9c9 4 15 12 17 19 19 15 23 40 9 59-14 20-9 35 19 38 24 3 43-3 60-14-2 34-12 63-46 78-44 20-107 15-122-18-10-24 15-45 45-41Z"/>
+      <path fill="#fffbef" d="m156 130 36-10 17 10 10 33-51 14Z"/>
+      <path fill="#dc666a" d="M111 173c20-13 38-9 51-4 27-5 51-11 65-28-6 39-42 68-80 62-13-2-23-6-30-12" stroke-width="7"/>
+      <path fill="#fff0d9" d="M54 73c15 0 27 9 32 19-8 10-21 12-30 9l-8 9C33 98 36 80 54 73Z"/>
+      <path fill="#44252e" d="M45 85c9 1 16 8 16 15-7 4-9 11-8 17-13-2-19-10-18-19 1-6 4-10 10-13Z" stroke-width="5"/>
+      <circle cx="76" cy="62" r="8" fill="#44252e" stroke="none"/>
+      <path d="M99 62q9-9 18 0" fill="none" stroke-width="7"/>
+    </g>
+  </g>
+</svg>

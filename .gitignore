@@ -10,7 +10,7 @@ resources/whisper/dev-models/
 *.log
 coverage/
 .env*
-workspace/
+/workspace/
 workspaces/
 ResumeTailor/
 ResumeTailor-import-*/

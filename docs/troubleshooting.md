@@ -2,6 +2,10 @@
 
 Open **Doctor** and run the checks again after a change. It shows the failing tool or compile step with a fix hint.
 
+## Workspace folder
+
+The default is `%USERPROFILE%\Resumingo` on Windows and `~/Resumingo` on macOS and Linux. On the first launch after an update, Resumingo moves the old default workspace if the new folder does not exist. If a file is locked and the move fails, Resumingo keeps using the old folder. Close the program using the file and reopen Resumingo to retry.
+
 ## LaTeX
 
 - **Windows, `latexmk` missing or Perl error.** Install `latexmk` from MiKTeX Console or use TeX Live's full scheme. If you use MiKTeX and already have Git for Windows, keep Git on PATH so the app can find its Perl. For a separate Perl install, reopen the app after adding it to PATH. [Windows TeX setup](install/windows.md#install-latex)

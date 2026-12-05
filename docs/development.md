@@ -4,6 +4,8 @@ Install the tools for [Windows](install/windows.md), [macOS](install/macos.md), 
 
 From the checkout, run `npm ci`. The postinstall step installs the pinned Electron. Use `npm run dev` for Electron, or launch the web app with isolated mock data.
 
+Without a workspace override, both launchers default to `%USERPROFILE%\Resumingo` on Windows and `~/Resumingo` on macOS and Linux. On the first launch after an update, the old default workspace moves automatically if the new folder does not exist.
+
 ```sh
 RESUME_TAILOR_WORKSPACE="$HOME/ResumingoDemo" npm run web -- --mock --no-open
 ```

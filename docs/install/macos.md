@@ -86,4 +86,6 @@ Open the DMG in `dist/` and copy the app to Applications. The local build has no
 
 Stop the app, run `git pull --ff-only`, `npm install`, and `npm run build`, then start it again. Rebuild the DMG if you use the desktop app.
 
-To uninstall, remove the source checkout and any desktop app you installed. The workspace defaults to `~/ResumeTailor`. Copy it somewhere safe before removing it if you need its files or history. Browser-mode app data lives in `~/.resumingo`. Desktop app data lives in `~/Library/Application Support/Resume Tailor`.
+On the first launch after an update, Resumingo moves the old default workspace to `~/Resumingo` if that folder does not exist.
+
+To uninstall, remove the source checkout and any desktop app you installed. The workspace defaults to `~/Resumingo`. Copy it somewhere safe before removing it if you need its files or history. Browser-mode app data lives in `~/.resumingo`. Desktop app data lives in `~/Library/Application Support/Resume Tailor`.

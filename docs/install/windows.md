@@ -71,4 +71,6 @@ Open **Doctor** and run the checks. Git, both CLI versions and their flags, `lat
 
 Run the newer setup file to update. If you built from source, run `git pull --ff-only`, `npm.cmd install`, `node scripts/fetch-whisper.mjs`, and `npm.cmd run dist`, then run the new setup file.
 
-Uninstall from **Settings > Apps > Installed apps**. Your workspace defaults to `%USERPROFILE%\ResumeTailor`. Back it up before removing it if you want to erase your profile, notes, run files, and approval history. Desktop app data, including downloaded speech models, lives in `%APPDATA%\Resume Tailor`.
+On the first launch after an update, Resumingo moves the old default workspace to `%USERPROFILE%\Resumingo` if that folder does not exist.
+
+Uninstall from **Settings > Apps > Installed apps**. Your workspace defaults to `%USERPROFILE%\Resumingo`. Back it up before removing it if you want to erase your profile, notes, run files, and approval history. Desktop app data, including downloaded speech models, lives in `%APPDATA%\Resume Tailor`.

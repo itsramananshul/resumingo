@@ -1,6 +1,8 @@
 # Configure Resumingo
 
-Open **Settings** for the controls below. The app reads `settings.json` from your workspace and fills missing keys from the [default settings](../package/config/settings.example.json). The workspace defaults to `%USERPROFILE%\ResumeTailor` on Windows and `~/ResumeTailor` on macOS and Linux. To start with another folder, set `RESUME_TAILOR_WORKSPACE` to an absolute path or pass `--workspace` to the web launcher.
+Open **Settings** for the controls below. The app reads `settings.json` from your workspace and fills missing keys from the [default settings](../package/config/settings.example.json). The workspace defaults to `%USERPROFILE%\Resumingo` on Windows and `~/Resumingo` on macOS and Linux. To start with another folder, set `RESUME_TAILOR_WORKSPACE` to an absolute path or pass `--workspace` to the web launcher.
+
+On the first launch after an update, Resumingo moves the old default workspace automatically if the new folder does not exist. If both folders exist, Resumingo uses your saved workspace path or the new default if you have not set one.
 
 ## Models and paths
 

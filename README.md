@@ -14,6 +14,8 @@ Resumingo tailors your resume to a job posting using facts from your own profile
 
 Install Git and LaTeX, then sign in to Claude Code and Codex. The guides below have the commands for each OS. Open **Doctor** after you launch to check your setup.
 
+The workspace defaults to `%USERPROFILE%\Resumingo` on Windows and `~/Resumingo` on macOS and Linux. On the first launch after an update, Resumingo moves the old default workspace automatically if the new folder does not exist.
+
 ### Windows desktop
 
 Build the installer from source with Node.js 22.12 or newer.

@@ -1,5 +1,7 @@
 # Use Resumingo
 
+Your workspace defaults to `%USERPROFILE%\Resumingo` on Windows and `~/Resumingo` on macOS and Linux. On the first launch after an update, Resumingo moves the old default workspace automatically if the new folder does not exist.
+
 ## Set up your profile
 
 1. Open **Resumes > Upload resume** and select your own `.tex`, `.pdf`, or `.docx`. You can also drop the file on **Resumes**.

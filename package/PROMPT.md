@@ -58,13 +58,13 @@ This must feel like a real, polished product, not a gimmick: fast, clear, every 
 - mammoth (DOCX to text) for DOCX imports.
 - whisper.cpp (Windows build of `whisper-cli`, with a GGML model, default `small.en`, `base.en` as the fast option) for local speech to text. Prefer GPU builds (CUDA or Vulkan) when available, CPU otherwise. Wrap it behind a `SpeechToText` interface so the engine can be swapped later.
 - isomorphic-git (or the system git) to version the workspace: every approved change set is one commit with a readable message; undo reverts that commit.
-- Storage: plain JSON and markdown files in a workspace folder (default `%USERPROFILE%\ResumeTailor`). No database.
+- Storage: plain JSON and markdown files in a workspace folder (default `%USERPROFILE%\Resumingo` on Windows and `~/Resumingo` on macOS and Linux). No database. The old default workspace moves automatically on the first launch after an update if the new folder does not exist.
 - Security: `contextIsolation: true`, no `nodeIntegration` in the renderer, all process spawning and file access in the main process behind a typed IPC API exposed via `preload`.
 
 ## 4. Workspace layout and data model
 
 ```
-ResumeTailor/
+Resumingo/
   profile/
     profile.json        facts: [{ id, section, text, numbers[], sources[{type, ref, quote}], status: active|archived, created, updated }]
     identity.json       name, education {school, degree, gpa, graduation}, roles [{org, title, dates}]

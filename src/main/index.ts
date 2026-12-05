@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, nativeTheme, shell, systemPreferences } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { loadAppConfig, resolvePackageDir, resolveWorkspaceDir } from '../core/paths'
+import { prepareWorkspace, resolvePackageDir } from '../core/paths'
 import { createHandlers } from './handlers'
 import { localDocument } from './handlers/files'
 import { installIpc, sendAppEvent } from './ipc'
@@ -25,11 +25,11 @@ let mainWindow: BrowserWindow | null = null
 async function start(): Promise<void> {
   nativeTheme.themeSource = 'dark'
   const userData = app.getPath('userData')
-  const config = await loadAppConfig(userData)
+  const { directory, config } = await prepareWorkspace(userData)
   const appRoot = app.getAppPath()
   const packageDir = resolvePackageDir({ appRoot, isPackaged: app.isPackaged, resourcesPath: process.resourcesPath })
   const localResources = app.isPackaged ? process.resourcesPath : join(appRoot, 'resources')
-  const services = await createServices(resolveWorkspaceDir(config), {
+  const services = await createServices(directory, {
     packageDir, userData, mockDir: join(app.isPackaged ? process.resourcesPath : appRoot, 'mock'),
     bundledWhisper: process.platform === 'win32' ? join(localResources, 'whisper', 'cpu', 'whisper-cli.exe') : undefined,
     testAudio: join(localResources, 'test-audio', 'update_gpa.wav')

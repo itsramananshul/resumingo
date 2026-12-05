@@ -5,7 +5,7 @@
     "codex": "codex",
     "latexmk": "latexmk",
     "pdflatex": "pdflatex",
-    "workspace": "%USERPROFILE%/ResumeTailor"
+    "workspace": "%USERPROFILE%/Resumingo"
   },
   "models": {
     "claude_model": "",

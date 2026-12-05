@@ -6,7 +6,7 @@ import { homedir } from 'node:os'
 import { basename, dirname, extname, join, resolve } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { WebSocket, WebSocketServer, type RawData } from 'ws'
-import { loadAppConfig, resolveWorkspaceDir } from '../core/paths'
+import { prepareWorkspace } from '../core/paths'
 import { createHandlers } from '../main/handlers'
 import { isInside, localDocument } from '../main/handlers/files'
 import { createServices } from '../main/services'
@@ -91,7 +91,7 @@ export async function startWebServer(options: WebServerOptions) {
   const index = (await readFile(join(renderer, 'index.html'), 'utf8'))
     .replace(/<meta\b[^>]*\bid="resumingo-electron-csp"[^>]*>/i, '')
   const userData = options.userData ?? join(homedir(), '.resumingo')
-  const config = await loadAppConfig(userData)
+  const { directory, config } = await prepareWorkspace(userData, { workspace: options.workspace })
   const token = randomBytes(32).toString('base64url')
   const tokenBytes = Buffer.from(token)
   const authorized = (value: string | null | undefined): boolean => {
@@ -104,7 +104,7 @@ export async function startWebServer(options: WebServerOptions) {
     for (const socket of subscribers) send(socket, { type: 'event', event })
   }
   const resources = join(appRoot, 'resources')
-  const services = await createServices(options.workspace ? resolve(options.workspace) : resolveWorkspaceDir(config), {
+  const services = await createServices(directory, {
     packageDir: join(appRoot, 'package'), mockDir: join(appRoot, 'mock'), userData, mock: options.mock,
     bundledWhisper: process.platform === 'win32' ? join(resources, 'whisper', 'cpu', 'whisper-cli.exe') : undefined,
     testAudio: join(resources, 'test-audio', 'update_gpa.wav')

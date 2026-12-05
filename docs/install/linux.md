@@ -104,4 +104,6 @@ Run the AppImage in `dist/`. If your system cannot mount it, install your distri
 
 Stop the app, then run `git pull --ff-only`, `npm install`, and `npm run build` before starting it again. Rebuild the AppImage if you use the desktop app.
 
-To uninstall, remove the checkout and any AppImage you built. The workspace defaults to `~/ResumeTailor`. Back it up before removing it if you need its files or history. Browser-mode app data lives in `~/.resumingo`. Desktop app data lives in `${XDG_CONFIG_HOME:-$HOME/.config}/Resume Tailor`.
+On the first launch after an update, Resumingo moves the old default workspace to `~/Resumingo` if that folder does not exist.
+
+To uninstall, remove the checkout and any AppImage you built. The workspace defaults to `~/Resumingo`. Back it up before removing it if you need its files or history. Browser-mode app data lives in `~/.resumingo`. Desktop app data lives in `${XDG_CONFIG_HOME:-$HOME/.config}/Resume Tailor`.

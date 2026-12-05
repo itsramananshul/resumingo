@@ -1,41 +1,35 @@
 import { realpath } from 'node:fs/promises'
 import { isAbsolute } from 'node:path'
-import { proposeSeedImport } from '../../core/import'
-import { seedOriginRef } from '../../core/import/seed'
-import { validate } from '../../core/proposals'
+import { importSeed } from '../../core/import/seed-proposals'
 import type { Handlers } from './types'
 import type { MainServices } from '../services'
 
 export function proposalHandlers(services: MainServices): Pick<Handlers,
   'edit:manual' | 'seed:propose' | 'proposals:pending' | 'proposals:history' | 'proposals:validate' | 'proposals:approve' |
-  'proposals:reject' | 'proposals:edit' | 'proposals:clear' | 'history:log' | 'history:show' | 'history:undo'> {
+  'proposals:reject' | 'proposals:edit' | 'proposals:refresh' | 'proposals:dismiss' | 'proposals:clear' |
+  'profile:restoreFact' | 'history:log' | 'history:show' | 'history:undo'> {
   return {
     'edit:manual': async ({ target, after, summary, fact }) => {
       const current = services.current
       return current.approved(await current.proposals.manualEdit(target, after, { summary, newFact: fact }))
     },
+    'profile:restoreFact': async ({ id }) => {
+      const current = services.current
+      return current.approved(await current.proposals.manualEdit('fact:' + id, 'active',
+        { action: 'restore_fact', before: 'archived', summary: 'Restore fact ' + id }))
+    },
     'seed:propose': async (request) => {
-      const { workspace, proposals, pendingChanged } = services.current
+      const current = services.current
       if (request && (!isAbsolute(request.directory) || /^[\\/]{2}/.test(request.directory))) {
         throw new Error('Select a local seed folder.')
       }
       const directory = request === undefined ? undefined : await realpath(request.directory)
       if (directory && /^[\\/]{2}/.test(directory)) throw new Error('Select a local seed folder.')
-      const ref = seedOriginRef(directory)
-      const existing = (await proposals.listPending()).filter(({ origin }) => origin.type === 'seed' && origin.ref === ref)
-      const records = existing.length ? existing : await proposeSeedImport(workspace, proposals, directory)
-      await pendingChanged()
-      return { proposals: records.length }
+      return current.approved(await importSeed(current.workspace, current.proposals, directory))
     },
     'proposals:pending': () => services.current.proposals.listPending(),
     'proposals:history': ({ limit }) => services.current.proposals.listHistory(limit),
-    'proposals:validate': async ({ id }) => {
-      const { proposals, workspace } = services.current
-      const record = await proposals.get(id)
-      if (record?.status !== 'pending') return { ok: false, reasons: record?.validationReasons ?? ['This proposal is not pending.'],
-        ...(record?.status === 'stale' ? { stale: true as const } : {}) }
-      return validate(record, workspace)
-    },
+    'proposals:validate': ({ id, edit }) => services.current.proposals.validatePending(id, edit),
     'proposals:approve': async ({ ids, edits }) => {
       const current = services.current
       return current.approved(await current.proposals.approveBatch(ids, edits))
@@ -51,6 +45,19 @@ export function proposalHandlers(services: MainServices): Pick<Handlers,
       const current = services.current
       const record = await current.proposals.editProposal(id, edit)
       if (!record) throw new Error('The proposal is not pending.')
+      await current.pendingChanged()
+      return record
+    },
+    'proposals:refresh': async ({ ids }) => {
+      const current = services.current
+      const records = await current.proposals.refresh(ids)
+      if (records.length) await current.pendingChanged()
+      return records
+    },
+    'proposals:dismiss': async ({ id }) => {
+      const current = services.current
+      const record = await current.proposals.dismiss(id)
+      if (!record) throw new Error('This proposal is no longer available to dismiss.')
       await current.pendingChanged()
       return record
     },

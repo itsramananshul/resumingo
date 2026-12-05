@@ -3,7 +3,7 @@
 import type { ScoredReport } from '../core/ats/types'
 import type { LintViolation } from '../core/lint'
 import type { LayoutCheck } from '../core/pdf/layout'
-import type { JobDescription, ResumeBody } from './types'
+import type { AdapterName, JobDescription, ResumeBody, ResumeStrictness } from './types'
 
 export type RunStepId =
   | 'extract'
@@ -31,7 +31,65 @@ export type RunStatus =
 export interface RunOptions {
   jobTitleRule: 'off' | 'summary_line'
   projectsToShow: number
-  maxRounds: number
+  strictness?: ResumeStrictness
+  graduationOverride: GraduationOverride
+}
+
+export interface GraduationOverride {
+  enabled: boolean
+  value: string | null
+  source: 'posting_window' | 'user' | 'profile'
+}
+
+export interface AppliedGraduationOverride {
+  value: string
+  profile: string
+  source: GraduationOverride['source']
+}
+
+export type RequirementChoice = 'job' | 'keep' | 'custom'
+export type RequirementKind = 'gpa' | 'graduation' | 'work_authorization'
+export interface RunRequirement {
+  kind: RequirementKind
+  posting: string
+  current: string
+  suggested?: string
+  answer?: { choice: RequirementChoice; value: string }
+}
+
+export interface StrategyPlan {
+  plan: string
+  conflicts: { question: string; options: string[]; answer?: string }[]
+}
+
+export interface MatchKeyword {
+  term: string
+  importance: 'required' | 'preferred' | 'mentioned'
+  frequency: number
+}
+
+export interface RunMatch {
+  rate: number
+  best: number
+  target: number
+  addable: MatchKeyword[]
+  gaps: MatchKeyword[]
+  title: 'good' | 'almost' | 'needs_work'
+  weak: string[]
+  note?: string
+}
+
+export interface Rewrite {
+  body: ResumeBody
+  verdict: 'approve' | 'changes'
+  note: string
+}
+
+export interface RewriteTurn extends Rewrite {
+  adapter: AdapterName
+  role: 'drafter' | 'reviewer'
+  unchanged: boolean
+  changeRatio: number
 }
 
 export interface ReviewIssue {
@@ -71,11 +129,18 @@ export interface PageFitRound {
   knob_changes: { knob: string; from: string; to: string }[]
   verifier?: Review
   pagesAfter?: number
+  stalled?: boolean
+  kind?: 'readability' | 'fit'
+  match?: RunMatch
+  strategy?: string
+  attempts?: { label: string; note: string; verdict: Rewrite['verdict']; changes: PageFitChange[];
+    knob_changes: PageFitRound['knob_changes'] }[]
 }
 
 /** One debate round. Round 1 holds the draft; every round holds a review and usually a revision. */
 export interface DebateRound {
   round: number
+  rewrite?: RewriteTurn
   draft?: ResumeBody // Claude's body going into this round's review
   lint: LintViolation[]
   review?: Review
@@ -111,6 +176,7 @@ export interface RunSummary {
   scoreBefore: number | 'Blocked' | null
   scoreAfter: number | 'Blocked' | null
   applyUrl?: string
+  graduationOverride?: AppliedGraduationOverride
 }
 
 export interface RunState extends RunSummary {
@@ -126,9 +192,16 @@ export interface RunState extends RunSummary {
   lint: LintViolation[]
   pinned: string[] // body paths, for example experience[0].bullets[2]
   knobs: Record<string, number>
+  requirements?: RunRequirement[]
+  strategy?: StrategyPlan & { adapter: AdapterName }
+  match?: RunMatch
+  gapChoices?: string[]
+  waitingForGaps?: boolean
   pendingDirective?: string
+  layoutPause?: { pages: number }
+  acceptedLayoutPages?: number
   deadlock?: {
-    versions: { label: string; body: ResumeBody }[]
+    versions: { label: string; body: ResumeBody; note?: string }[]
     openIssues: IssueTrack[]
   }
   pageFit: PageFitRound[]

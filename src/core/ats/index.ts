@@ -1,14 +1,15 @@
 import type {
   AtsChecks,
-  AtsEligibility,
   AtsKeyword,
   AtsReport,
   Identity,
   JobDescription,
   Skills
 } from '../../shared/types'
+import type { AppliedGraduationOverride } from '../../shared/run'
 import type { ModelRunOptions, ModelService } from '../models/types'
-import { runDeterministic } from './checks'
+import { excludedKeywords } from '../lint'
+import { educationCheck, runDeterministic } from './checks'
 import { normalize } from './normalize'
 import { computeScore, employerViews, statusValue } from './score'
 import type {
@@ -24,7 +25,7 @@ function defaultHowToGain(skill: string): string {
   return 'Gain hands on experience with ' + skill + ' through a course or a personal project.'
 }
 
-function mergeChecks(det: DeterministicCheck[], llm: AtsReport | null): ScoredCheck[] {
+function mergeChecks(det: DeterministicCheck[], llm: AtsReport | null, job: JobDescription, override?: AppliedGraduationOverride): ScoredCheck[] {
   const byId = new Map((llm?.checks ?? []).map((check) => [check.id, check]))
   return det.map((d): ScoredCheck => {
     const llmCheck = byId.get(d.id)
@@ -34,31 +35,31 @@ function mergeChecks(det: DeterministicCheck[], llm: AtsReport | null): ScoredCh
         : { ...d, source: 'llm' }
     }
     if (d.method === 'both' && llmCheck) {
+      const useDeterministicGraduation = d.id === 'education_match' && (override || graduationEligibility(det, job)?.meets !== 'no')
+      const keep = (text: string) => !useDeterministicGraduation || !graduationText(text)
       const appendFacts = (model: string[], code: string[]) => [
         ...model, ...code.filter((text) => !model.some((line) => line.toLowerCase().includes(text.toLowerCase())))
       ]
       const reason = llmCheck.reason.trim()
       return { ...d, source: 'merged',
-        reason: reason ? appendFacts([reason], [d.reason]).filter(Boolean).join(' ') : d.reason,
-        evidence: appendFacts(llmCheck.evidence, d.evidence), fixes: appendFacts(llmCheck.fixes, d.fixes) }
+        reason: reason && keep(reason) ? appendFacts([reason], [d.reason]).filter(Boolean).join(' ') : d.reason,
+        evidence: appendFacts(llmCheck.evidence.filter(keep), d.evidence), fixes: appendFacts(llmCheck.fixes.filter(keep), d.fixes) }
     }
     return { ...d, source: d.method === 'both' ? 'merged' : 'deterministic' }
   })
 }
 
-function mergedKeywords(det: DeterministicCheck[], skills: Skills, llm: AtsReport | null): AtsKeyword[] {
+function mergedKeywords(det: DeterministicCheck[], llm: AtsReport | null, excluded: (term: string) => boolean): AtsKeyword[] {
   const hard = det.find(({ id }) => id === 'hard_skills_keywords')
   const result: AtsKeyword[] = (hard?.keywords ?? []).map((keyword) => ({
     term: keyword.term, importance: keyword.importance, status: keyword.status, where: keyword.where
   }))
-  const neverClaim = new Set(skills.never_claim.map(normalize).filter(Boolean))
   const seen = new Set(result.map(({ term }) => normalize(term)))
   for (const keyword of llm?.keywords ?? []) {
     const key = normalize(keyword.term)
-    if (seen.has(key)) continue
+    if (seen.has(key) || excluded(keyword.term)) continue
     seen.add(key)
-    const isGap = neverClaim.has(key)
-    result.push({ term: keyword.term, importance: keyword.importance, status: isGap ? 'gap' : keyword.status, where: keyword.where })
+    result.push(keyword)
   }
   return result
 }
@@ -84,14 +85,13 @@ function mergedSkillsToLearn(det: DeterministicCheck[], llm: AtsReport | null): 
   return result
 }
 
-function mergedEligibility(det: DeterministicCheck[], llm: AtsReport | null): AtsEligibility[] {
-  const code: EligibilityFlag[] = []
-  for (const id of ['education_match', 'eligibility_knockouts']) {
-    code.push(...(det.find(({ id: checkId }) => checkId === id)?.eligibility ?? []))
-  }
-  const result: AtsEligibility[] = [...code]
+const graduationText = (text: string): boolean => /\bgraduat\w*\b|\bclass of \d{4}\b/i.test(text)
+
+function mergedEligibility(det: DeterministicCheck[], llm: AtsReport | null): EligibilityFlag[] {
+  const result = [...(det.find(({ id }) => id === 'education_match')?.eligibility ?? [])]
   const seen = new Set(result.map(({ requirement }) => normalize(requirement)))
-  for (const flag of llm?.eligibility ?? []) {
+  const other = det.find(({ id }) => id === 'eligibility_knockouts')?.eligibility ?? []
+  for (const flag of [...other, ...(llm?.eligibility ?? []).filter(({ requirement }) => !graduationText(requirement))]) {
     const key = normalize(flag.requirement)
     if (seen.has(key)) continue
     seen.add(key)
@@ -100,20 +100,31 @@ function mergedEligibility(det: DeterministicCheck[], llm: AtsReport | null): At
   return result
 }
 
-function fitWarning(det: DeterministicCheck[], identity: Identity, llm: AtsReport | null): string {
-  const flag = det.find(({ id }) => id === 'education_match')?.eligibility?.find(({ meets }) => meets === 'no')
-  if (flag) {
-    return 'Graduation window mismatch: the posting requires ' + flag.requirement + ', but the resume says ' +
-      (identity.education.graduation || 'unknown') + '. This is an eligibility issue that cannot and should not be fixed on the resume.'
-  }
-  return llm?.fit_warning ?? ''
+function graduationEligibility(det: DeterministicCheck[], job: JobDescription): EligibilityFlag | undefined {
+  const window = normalize(job.graduation_window)
+  return window ? det.find(({ id }) => id === 'education_match')?.eligibility
+    ?.find(({ requirement }) => normalize(requirement) === window) : undefined
 }
 
-function topChanges(det: DeterministicCheck[], job: JobDescription, llm: AtsReport | null): string[] {
-  if (llm?.top_changes.length) return llm.top_changes
+function fitWarning(det: DeterministicCheck[], identity: Identity, job: JobDescription, llm: AtsReport | null, override?: AppliedGraduationOverride): string {
+  const flag = graduationEligibility(det, job)
+  if (flag?.meets === 'no') {
+    return 'Graduation window mismatch: the posting requires ' + flag.requirement + ', but the resume says ' +
+      (override?.value ?? (identity.education.graduation || 'unknown')) + '. ' + (override ? flag.note :
+        'This is an eligibility issue that cannot and should not be fixed on the resume.')
+  }
+  const warning = llm?.fit_warning ?? ''
+  return graduationText(warning) ? '' : warning
+}
+
+function topChanges(det: DeterministicCheck[], job: JobDescription, llm: AtsReport | null, override?: AppliedGraduationOverride): string[] {
+  const unmet = graduationEligibility(det, job)?.meets === 'no'
+  const modelChanges = llm?.top_changes.filter((change) => (unmet && !override) || !graduationText(change)) ?? []
+  if (modelChanges.length) return modelChanges
   const changes: string[] = []
-  if (det.find(({ id }) => id === 'education_match')?.eligibility?.some(({ meets }) => meets === 'no')) {
-    changes.push('The graduation window cannot be changed; decide whether to apply.')
+  if (unmet) {
+    changes.push(override ? 'Review the run date and the graduation window before applying.' :
+      'The graduation window cannot be changed; decide whether to apply.')
   }
   const gaps = (det.find(({ id }) => id === 'hard_skills_keywords')?.keywords ?? [])
     .filter(({ status }) => status === 'gap').map(({ term }) => term)
@@ -126,17 +137,17 @@ function topChanges(det: DeterministicCheck[], job: JobDescription, llm: AtsRepo
 
 function assembleReport(
   det: DeterministicCheck[],
-  checks: AtsChecks,
   llm: AtsReport | null,
-  context: { identity: Identity; job: JobDescription; skills: Skills }
+  context: Pick<DeterministicInput, 'identity' | 'job' | 'skills' | 'graduationOverride' | 'body' | 'settings'>
 ): ScoredReport {
-  const scoredChecks = mergeChecks(det, llm)
+  const override = context.graduationOverride
+  const scoredChecks = mergeChecks(det, llm, context.job, override)
   const { score, blocked, blockedReasons } = computeScore(scoredChecks)
   return {
-    fit_warning: fitWarning(det, context.identity, llm),
+    fit_warning: fitWarning(det, context.identity, context.job, llm, override),
     checks: scoredChecks,
-    keywords: mergedKeywords(det, context.skills, llm),
-    top_changes: topChanges(det, context.job, llm),
+    keywords: mergedKeywords(det, llm, excludedKeywords(context.body, context.identity, context.job)),
+    top_changes: topChanges(det, context.job, llm, override),
     skills_to_learn: mergedSkillsToLearn(det, llm),
     eligibility: mergedEligibility(det, llm),
     employer_views: llm?.employer_views ?? employerViews(score),
@@ -152,9 +163,23 @@ function assembleReport(
  */
 export function scoreResume(input: DeterministicInput & { llm?: AtsReport | null }): ScoredReport {
   const det = runDeterministic(input)
-  return assembleReport(det, input.checks, input.llm ?? null, {
-    identity: input.identity, job: input.job, skills: input.skills
-  })
+  return assembleReport(det, input.llm ?? null, input)
+}
+
+/** Refresh the graduation assessment after changing a date on an already scored baseline. */
+export function refreshGraduationAssessment(report: ScoredReport, input: Parameters<typeof educationCheck>[0]): ScoredReport {
+  const education: ScoredCheck = { ...educationCheck(input), source: 'deterministic' }
+  const checks = report.checks.map((check) => check.id === education.id ? education : check)
+  const window = normalize(input.job.graduation_window)
+  const educationRequirements = new Set((education.eligibility ?? []).map(({ requirement }) => normalize(requirement)))
+  const others = report.eligibility.filter(({ requirement }) => normalize(requirement) !== window && !graduationText(requirement) &&
+    !educationRequirements.has(normalize(requirement)))
+  return {
+    ...report, ...computeScore(checks), checks,
+    fit_warning: fitWarning(checks, input.identity, input.job, report, input.graduationOverride),
+    top_changes: topChanges(checks, input.job, report, input.graduationOverride),
+    eligibility: [...(education.eligibility ?? []), ...others]
+  }
 }
 
 export interface AtsContextVars {
@@ -165,7 +190,7 @@ export interface AtsContextVars {
   skillsInventory: string
 }
 
-export interface EvaluateAtsInput extends Pick<ModelRunOptions, 'onLog'> {
+export interface EvaluateAtsInput extends Pick<ModelRunOptions, 'onLog'>, Pick<DeterministicInput, 'body' | 'settings'> {
   modelService: ModelService
   job: JobDescription
   identity: Identity
@@ -180,6 +205,7 @@ export interface EvaluateAtsInput extends Pick<ModelRunOptions, 'onLog'> {
   label?: string
   signal?: AbortSignal
   appendix?: string
+  graduationOverride?: AppliedGraduationOverride
 }
 
 /**
@@ -188,7 +214,7 @@ export interface EvaluateAtsInput extends Pick<ModelRunOptions, 'onLog'> {
  * eligibility flags are always included, and every gap keyword lands in skills_to_learn.
  */
 export async function evaluateAts(input: EvaluateAtsInput): Promise<ScoredReport> {
-  const { modelService, job, identity, skills, checks, resumeText, deterministic, context } = input
+  const { modelService, job, checks, resumeText, deterministic, context } = input
   const result = await modelService.runRole<AtsReport>('ats_evaluator', '02_ats_evaluate', {
     FIXED_CHECKS_JSON: JSON.stringify(checks),
     DETERMINISTIC_RESULTS_JSON: JSON.stringify(deterministic),
@@ -207,7 +233,7 @@ export async function evaluateAts(input: EvaluateAtsInput): Promise<ScoredReport
     ...(input.logDir ? { logDir: input.logDir } : {}),
     ...(input.label ? { label: input.label } : {})
   })
-  return assembleReport(deterministic, checks, result.json, { identity, job, skills })
+  return assembleReport(deterministic, result.json, input)
 }
 
 /** Per check before/after for the report's before/after toggle. */
@@ -236,7 +262,6 @@ export {
   clusterEvidenced,
   evaluateHardSkills,
   inInventory,
-  isNeverClaim,
   matchJobTitle,
   resumeSections
 } from './keywords'

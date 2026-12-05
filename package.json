@@ -19,7 +19,9 @@
     "resources/whisper/cpu",
     "resources/test-audio",
     "docs/WEB.md",
-    "COMMERCIAL.md"
+    "COMMERCIAL.md",
+    "PRIVACY.md",
+    "TERMS.md"
   ],
   "scripts": {
     "predev": "node scripts/third-party-notices.mjs",
@@ -52,6 +54,8 @@
     "extraResources": [
       "LICENSE",
       "COMMERCIAL.md",
+      "PRIVACY.md",
+      "TERMS.md",
       {
         "from": "build",
         "to": "build",

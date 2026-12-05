@@ -3,11 +3,10 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { AlertTriangle, CheckCheck, ChevronLeft, FileText, ScanEye } from 'lucide-react'
 import type { BaseCheck, StoredResumeImport } from '../../../core/import'
 import { sourceFinder } from '../../../core/import/resume-source'
-import type { ProposalRecord, ResumeBody } from '../../../shared/types'
+import type { ResumeBody } from '../../../shared/types'
 import { PdfViewer } from '../../components/pdf/PdfViewer'
 import { HighlightedSource } from '../../components/SourceQuote'
-import { Badge, Button, Card, CardSection, EmptyState, Label, Skeleton, Spinner, Textarea } from '../../components/ui'
-import { ProposalCard } from '../pending/ProposalCard'
+import { Badge, Button, Card, CardSection, Label, Skeleton, Spinner, Textarea } from '../../components/ui'
 import { useApprovalFeedback } from '../pending/useApproval'
 import { cn } from '../../lib/cn'
 
@@ -16,7 +15,6 @@ export default function ImportReview({ resumeId, version, quote }: { resumeId: s
   const approvalFeedback = useApprovalFeedback()
   const resume = useIpcQuery('resumes:get', { id: resumeId, version })
   const preview = useIpcQuery('resumes:previewPdf', { id: resumeId, version })
-  const pending = useIpcQuery('proposals:pending')
   const baseCheck = useIpcQuery('resumes:lastBaseCheck')
 
   const [tab, setTab] = useState<'preview' | 'text'>(quote ? 'text' : 'preview')
@@ -31,7 +29,6 @@ export default function ImportReview({ resumeId, version, quote }: { resumeId: s
   const focusedQuote = useMemo(() => quote && (sourceFinder(sourceText, sourceFormat === 'tex')(quote) ?? quote),
     [quote, sourceFormat, sourceText])
 
-  useAppEvent('proposals:changed', () => pending.refetch())
   useAppEvent('history:changed', () => { resume.refetch(); baseCheck.refetch() })
 
   useEffect(() => {
@@ -46,23 +43,14 @@ export default function ImportReview({ resumeId, version, quote }: { resumeId: s
     return () => { alive = false }
   }, [invoke, preview.data?.pdfPath])
 
-  const origin = imp && 'resumes/' + resumeId + '/versions/' + imp.version.id
-  const pendingProposals = (pending.data ?? []).filter((proposal) => proposal.origin.type === 'import' &&
-    proposal.origin.ref === origin && proposal.action !== 'set_base_resume')
-  const handledCount = (imp?.proposals.length ?? 0) - pendingProposals.length
-
-  const grouped = groupBySection(pendingProposals)
-  const quotes = pendingProposals
-    .map((proposal) => proposal.sourceQuote ?? proposal.fact?.source.quote ?? '')
-    .filter(Boolean)
-
   const submitAnswer = async (question: string, answer: string): Promise<void> => {
     if (!imp || busy) return
     setBusy(question)
     setNotice('')
     try {
-      await invoke('resumes:answer', { id: resumeId, version: imp.version.id, question, answer })
-      pending.refetch()
+      const result = await invoke('resumes:answer', { id: resumeId, version: imp.version.id, question, answer })
+      approvalFeedback(result.approval, 'Updated ' + result.version.name)
+      setNotice(result.warnings.join(' '))
       resume.refetch()
     } catch (cause) {
       setNotice(errorMessage(cause))
@@ -71,16 +59,13 @@ export default function ImportReview({ resumeId, version, quote }: { resumeId: s
     }
   }
 
-  const approveAllHigh = async (): Promise<void> => {
-    const ids = pendingProposals.filter((proposal) => proposal.confidence === 'high').map((proposal) => proposal.id)
-    if (!ids.length) return
-    setBusy('all')
+  const dismissQuestions = async (): Promise<void> => {
+    if (!imp || busy) return
+    setBusy('dismiss')
     setNotice('')
     try {
-      const result = await invoke('proposals:approve', { ids })
-      approvalFeedback(result)
-      setNotice(result.rejectedAsInvalid.flatMap(({ reasons }) => reasons).join(' '))
-      pending.refetch()
+      await invoke('resumes:dismissQuestions', { id: resumeId, version: imp.version.id })
+      resume.refetch()
     } catch (cause) {
       setNotice(errorMessage(cause))
     } finally {
@@ -109,7 +94,6 @@ export default function ImportReview({ resumeId, version, quote }: { resumeId: s
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-xl font-semibold tracking-tight">{meta.name}</h1>
           {meta.is_base && <Badge className="bg-accent/10 text-accent">Base</Badge>}
-          <span className="text-sm text-muted">{pendingProposals.length} pending proposal{pendingProposals.length === 1 ? '' : 's'}</span>
         </div>
         {imp?.warnings.length ? (
           <div className="mt-2 flex items-start gap-2 rounded-md border border-warn/25 bg-warn/5 px-3 py-2">
@@ -121,7 +105,7 @@ export default function ImportReview({ resumeId, version, quote }: { resumeId: s
         ) : null}
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(360px,440px)] max-[880px]:grid-cols-1">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(300px,440px)] max-[880px]:grid-cols-1">
         {/* Left: rendered resume */}
         <div className="flex min-h-0 flex-col border-r border-border/70">
           <div className="flex shrink-0 items-center gap-0.5 border-b border-border/70 p-1.5">
@@ -145,19 +129,16 @@ export default function ImportReview({ resumeId, version, quote }: { resumeId: s
                   <p className="p-4 text-sm text-muted">No compiled preview for this resume. See the Text view.</p>
             ) : (
               <pre className="whitespace-pre-wrap break-words p-4 font-mono text-xs leading-relaxed text-foreground/85">
-                <HighlightedSource text={sourceText} quote={focusedQuote} otherQuotes={quotes} />
+                <HighlightedSource text={sourceText} quote={focusedQuote}  />
               </pre>
             )}
           </div>
         </div>
 
-        {/* Right: proposals */}
+        {/* Import details */}
         <div className="flex min-h-0 flex-col">
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 px-3 py-2">
-            <h2 className="text-sm font-semibold">Proposed changes</h2>
-            <Button variant="outline" size="sm" onClick={() => void approveAllHigh()} disabled={!!busy || !pendingProposals.some(({ confidence }) => confidence === 'high')}>
-              {busy === 'all' ? <Spinner /> : <CheckCheck size={13} aria-hidden="true" />} Approve all high confidence
-            </Button>
+            <h2 className="text-sm font-semibold">Import details</h2>
           </div>
 
           {notice && (
@@ -165,29 +146,9 @@ export default function ImportReview({ resumeId, version, quote }: { resumeId: s
           )}
 
           <div className="min-h-0 flex-1 overflow-auto p-3">
-            {!!imp?.questions.length && <QuestionsCard key={imp.version.id} imported={imp} busy={busy} submit={submitAnswer} />}
-            {pending.loading && !pending.data ? <Skeleton className="h-24" /> : pending.error ? (
-              <p role="alert" className="text-sm text-bad">{pending.error}</p>
-            ) : pendingProposals.length === 0 ? (
-              <EmptyState icon={CheckCheck} title={handledCount > 0 ? 'All changes handled' : 'No changes proposed'}
-                description={handledCount > 0
-                  ? 'Every proposal has been approved or rejected. Approving a base resume regenerates identity, the bullet library and the locked template.'
-                  : 'The model found no differences between this resume and your profile. Nothing changes until you approve something.'} />
-            ) : (
-              <div className="space-y-4">
-                {Object.entries(grouped).map(([section, items]) => (
-                  <section key={section}>
-                    <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">{section}</h3>
-                    <div className="space-y-2">
-                      {items.map((proposal) => (
-                        <ProposalCard key={proposal.id} proposal={proposal} immediateReview disabled={!!busy} />
-                      ))}
-                    </div>
-                  </section>
-                ))}
-              </div>
-            )}
-
+            {!!imp?.questions.length && <QuestionsCard key={imp.version.id} imported={imp} busy={busy}
+              submit={submitAnswer} dismiss={dismissQuestions} />}
+            {!imp?.questions.length && !meta.is_base && <p className="text-sm text-muted">Resume imported.</p>}
             {meta.is_base && imp && (
               <BaseSplit imp={imp} baseCheck={baseCheck.data} />
             )}
@@ -198,18 +159,9 @@ export default function ImportReview({ resumeId, version, quote }: { resumeId: s
   )
 }
 
-function groupBySection(proposals: ProposalRecord[]): Record<string, ProposalRecord[]> {
-  const groups: Record<string, ProposalRecord[]> = {}
-  for (const proposal of proposals) {
-    const section = proposal.fact?.section ??
-      (proposal.action === 'update_identity' ? 'Identity' : proposal.action === 'set_base_resume' ? 'Base resume' : 'Other')
-    ;(groups[section] ??= []).push(proposal)
-  }
-  return groups
-}
-
-function QuestionsCard({ imported, busy, submit }: {
+function QuestionsCard({ imported, busy, submit, dismiss }: {
   imported: StoredResumeImport; busy: string; submit: (question: string, answer: string) => Promise<void>
+  dismiss: () => Promise<void>
 }) {
   const fieldPrefix = useId()
   const [answers, setAnswers] = useState<Record<string, string>>(() =>
@@ -217,7 +169,10 @@ function QuestionsCard({ imported, busy, submit }: {
   return (
     <Card className="mb-4">
       <CardSection>
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Questions from the model</h3>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">Optional import questions</h3>
+          <Button variant="ghost" size="sm" disabled={!!busy} onClick={() => void dismiss()}>Dismiss questions</Button>
+        </div>
         <div className="space-y-2.5">
           {imported.questions.map((question, index) => (
             <form key={question} onSubmit={(event) => {
@@ -240,7 +195,6 @@ function QuestionsCard({ imported, busy, submit }: {
               </Button>
             </form>
           ))}
-          <p className="text-[11px] text-muted">Answers help refine the proposal text. Review them before you approve.</p>
         </div>
       </CardSection>
     </Card>

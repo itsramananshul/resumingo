@@ -1,0 +1,189 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "paper",
+    "margins",
+    "font",
+    "body_size",
+    "alignment",
+    "name_size",
+    "name_style",
+    "contact_rows",
+    "contact_separator",
+    "contact_size",
+    "contact_gap",
+    "contact_icons",
+    "underline_links",
+    "section_style",
+    "section_size",
+    "section_rule",
+    "entry_layout",
+    "bullet_style",
+    "line_spacing",
+    "section_gap",
+    "bullet_gap",
+    "entry_gap",
+    "footer_text"
+  ],
+  "properties": {
+    "paper": {
+      "enum": [
+        "letterpaper",
+        "a4paper"
+      ]
+    },
+    "margins": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "left",
+        "right",
+        "top",
+        "bottom"
+      ],
+      "properties": {
+        "left": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 1.5
+        },
+        "right": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 1.5
+        },
+        "top": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 1.5
+        },
+        "bottom": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 1.5
+        }
+      }
+    },
+    "font": {
+      "enum": [
+        "computer_modern",
+        "times",
+        "helvetica"
+      ]
+    },
+    "body_size": {
+      "enum": [
+        10,
+        11,
+        12
+      ]
+    },
+    "alignment": {
+      "enum": [
+        "center",
+        "left"
+      ]
+    },
+    "name_size": {
+      "type": "number",
+      "minimum": 13,
+      "maximum": 34
+    },
+    "name_style": {
+      "enum": [
+        "plain",
+        "bold",
+        "small_caps",
+        "italic"
+      ]
+    },
+    "contact_rows": {
+      "enum": [
+        "source",
+        "single"
+      ]
+    },
+    "contact_separator": {
+      "enum": [
+        "dot",
+        "bar",
+        "space",
+        "source"
+      ]
+    },
+    "contact_size": {
+      "type": "number",
+      "minimum": 7,
+      "maximum": 13
+    },
+    "contact_gap": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 5
+    },
+    "contact_icons": {
+      "type": "boolean"
+    },
+    "underline_links": {
+      "type": "boolean"
+    },
+    "section_style": {
+      "enum": [
+        "plain",
+        "bold",
+        "caps",
+        "small_caps"
+      ]
+    },
+    "section_size": {
+      "type": "number",
+      "minimum": 9,
+      "maximum": 18
+    },
+    "section_rule": {
+      "enum": [
+        "none",
+        "black",
+        "light"
+      ]
+    },
+    "entry_layout": {
+      "enum": [
+        "right_dates",
+        "inline_dates"
+      ]
+    },
+    "bullet_style": {
+      "enum": [
+        "dot",
+        "dash",
+        "circle"
+      ]
+    },
+    "line_spacing": {
+      "type": "number",
+      "minimum": 0.8,
+      "maximum": 1.3
+    },
+    "section_gap": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 14
+    },
+    "bullet_gap": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 6
+    },
+    "entry_gap": {
+      "type": "number",
+      "minimum": -7,
+      "maximum": 6
+    },
+    "footer_text": {
+      "type": "string",
+      "maxLength": 300
+    }
+  }
+}

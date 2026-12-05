@@ -1,6 +1,7 @@
 import { access, mkdtemp, readFile, readdir, realpath, rename, rm } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { runCommand } from '../../core/process'
+import { templateQrLink } from '../../core/resume/qr'
 import { splitTemplate } from '../../core/resume/template'
 import type { Handlers } from './types'
 import type { MainServices } from '../services'
@@ -47,7 +48,7 @@ async function importZip(services: MainServices, source: string) {
     verbose.trimEnd().split(/\r?\n/).some((line) => !/^[-d]/.test(line))) {
     throw new Error('The archive contains a path or file type that cannot be imported.')
   }
-  const directory = await mkdtemp(join(dirname(services.current.workspace.directory), 'ResumeTailor-import-'))
+  const directory = await mkdtemp(join(dirname(services.current.workspace.directory), 'Resumingo-import-'))
   try {
     await tar(['-x', '-f', file, '-C', directory])
     const entries = await readdir(directory, { withFileTypes: true })
@@ -61,7 +62,8 @@ async function importZip(services: MainServices, source: string) {
 }
 
 export function workspaceHandlers(services: MainServices): Pick<Handlers,
-  'workspace:get' | 'workspace:setPath' | 'workspace:exportZip' | 'workspace:importZip' | 'settings:get' | 'rules:get' | 'template:get' | 'profile:get'> {
+  'workspace:get' | 'workspace:setPath' | 'workspace:exportZip' | 'workspace:importZip' | 'settings:get' | 'rules:get' |
+  'profile:get' | 'template:get' | 'template:list' | 'template:generate' | 'template:preview' | 'template:save'> {
   return {
     'workspace:get': () => services.current.info,
     'workspace:setPath': ({ path }) => services.setPath(path),
@@ -82,9 +84,26 @@ export function workspaceHandlers(services: MainServices): Pick<Handlers,
       const { header, footer } = splitTemplate(tex)
       const total = tex.split('\n').length
       const headerEnd = header.split('\n').length - 1
-      return { tex, lockedRanges: [
+      return { tex, qrCodeLink: templateQrLink(tex), lockedRanges: [
         { startLine: 1, endLine: headerEnd }, { startLine: total - footer.split('\n').length + 1, endLine: total }
       ] }
+    },
+    'template:list': () => services.current.templates.list(),
+    'template:generate': ({ choice, target, requestId }) => {
+      const current = services.current
+      return current.templates.generate(choice, target, current.lifetime.signal,
+        (message) => services.emit({ type: 'template:progress', payload: { requestId, message } }))
+    },
+    'template:preview': ({ id, options }) => {
+      const current = services.current
+      return current.templates.preview(id, options, current.lifetime.signal)
+    },
+    'template:save': async ({ id, revision }) => {
+      const current = services.current
+      const result = await current.templates.save(id, revision)
+      if (result.approval) await current.approved(result.approval)
+      else if (result.sha) await current.historyChanged(result.sha)
+      return result
     },
     'profile:get': async () => {
       const { workspace } = services.current

@@ -1,0 +1,16 @@
+{
+  "message": "I'll start the run.",
+  "proposals": [{
+    "id": "fixture-start",
+    "action": "start_run",
+    "target": "run:new",
+    "summary": "Start a mock run",
+    "before": null,
+    "after": "{\"jobDescription\":\"Job title: Engineer\\nCompany: Smoke Fixture\"}",
+    "fact": null,
+    "reason": "Requested in chat.",
+    "confidence": "high",
+    "questions": []
+  }],
+  "needs_clarification": []
+}

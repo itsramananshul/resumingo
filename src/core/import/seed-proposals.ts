@@ -1,4 +1,4 @@
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import type { Identity, Proposal, Skill, Skills } from '../../shared/types'
 import { ProposalStore, type ProposalInput } from '../proposals'
 import type { Workspace } from '../workspace'
@@ -68,7 +68,7 @@ function nameOf(entry: Skill | Skills['soft'][number] | string): string {
   return typeof entry === 'string' ? entry : 'skill' in entry ? entry.skill : entry.competency
 }
 
-export async function proposeSeedImport(workspace: Workspace, proposals = new ProposalStore(workspace), sourceDirectory?: string) {
+async function seedImportInputs(workspace: Workspace, sourceDirectory?: string): Promise<ProposalInput[]> {
   const [seed, profile, identity, skills] = await Promise.all([
     loadSeed(workspace.packageDir, undefined, sourceDirectory),
     workspace.read('profile/profile.json'), workspace.read('profile/identity.json'), workspace.read('profile/skills.json')
@@ -104,10 +104,10 @@ export async function proposeSeedImport(workspace: Workspace, proposals = new Pr
     })
   }
   inputs.push(...identityCandidates(identity, seed.identity, (value) => value, 'From the supplied seed identity.'))
-  const inventory = new Set([...skills.verified, ...skills.comfortable, ...skills.never_claim].map((entry) =>
+  const inventory = new Set([...skills.verified, ...skills.comfortable].map((entry) =>
     nameOf(entry).toLowerCase()))
   const soft = new Set(skills.soft.map((entry) => nameOf(entry).toLowerCase()))
-  for (const list of ['never_claim', 'verified', 'comfortable', 'soft'] as const) {
+  for (const list of ['verified', 'comfortable', 'soft'] as const) {
     const known = list === 'soft' ? soft : inventory
     for (const entry of seed.skills[list]) {
       const name = nameOf(entry)
@@ -123,5 +123,14 @@ export async function proposeSeedImport(workspace: Workspace, proposals = new Pr
   if (seed.source && inputs.some(({ action }) => action === 'add_fact')) {
     await writeAtomic(join(workspace.directory, seed.source.ref), seed.source.markdown)
   }
-  return proposals.addProposals({ type: 'seed', ref: seedOriginRef(sourceDirectory) }, inputs)
+  return inputs
+}
+
+export async function proposeSeedImport(workspace: Workspace, proposals = new ProposalStore(workspace), sourceDirectory?: string) {
+  return proposals.addProposals({ type: 'seed', ref: seedOriginRef(sourceDirectory) }, await seedImportInputs(workspace, sourceDirectory))
+}
+
+export function importSeed(workspace: Workspace, proposals: ProposalStore, sourceDirectory?: string) {
+  return proposals.applyImport({ type: 'seed', ref: seedOriginRef(sourceDirectory) },
+    sourceDirectory ? basename(sourceDirectory) : 'sample profile', () => seedImportInputs(workspace, sourceDirectory))
 }

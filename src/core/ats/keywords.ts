@@ -47,13 +47,6 @@ function findSection(sections: ResumeSection[], forms: string[]): string {
   return names.length ? [...new Set(names)].join(', ') : 'Resume'
 }
 
-/** True when the keyword (term or any alias form) is a "never claim" skill. */
-export function isNeverClaim(term: string, aliases: string[], neverClaim: string[]): boolean {
-  const forms = expandKeyword(term, aliases)
-  const forbidden = neverClaim.map(normalize).filter(Boolean)
-  return forms.some((form) => forbidden.includes(form))
-}
-
 /** True when the keyword can be found in the verified or comfortable inventory. */
 export function inInventory(forms: string[], skills: Skills): boolean {
   const inventory = [...skills.verified, ...skills.comfortable]
@@ -70,9 +63,6 @@ export function classifyKeyword(
   skills: Skills
 ): KeywordResult {
   const forms = expandKeyword(skill.term, skill.aliases)
-  if (isNeverClaim(skill.term, skill.aliases, skills.never_claim)) {
-    return { term: skill.term, importance: skill.importance, status: 'gap', where: 'not on resume, not in inventory' }
-  }
   const matched = forms.filter((form) => matchesPhrase(resumeText, form))
   if (matched.length) {
     return {

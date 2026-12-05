@@ -79,7 +79,7 @@ export async function verifyFactSource(proposal: Proposal, workspace: Workspace,
       if (message) sources.push(message.role === 'user' ? message.text : '')
     }
   }
-  if ((sources.length || origin?.type === 'chat' || origin?.type === 'notes') &&
+  if ((sources.length || origin?.type === 'import' || origin?.type === 'chat' || origin?.type === 'notes') &&
       !sources.some((text) => containsQuote(text, quote))) {
     throw new Error('Source quote not found in the referenced ' + (type === 'brain_dump' ? 'note' : type) + '.')
   }

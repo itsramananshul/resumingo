@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { lstat, readFile, readdir } from 'node:fs/promises'
+import { lstat, readFile, readdir, rm } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
 import { createTwoFilesPatch } from 'diff'
 import mammoth from 'mammoth'
@@ -7,10 +7,10 @@ import type { Identity, Profile, Proposal } from '../../shared/types'
 import type { ModelRunOptions, ModelService } from '../models/types'
 import { extractPdf } from '../pdf'
 import { buildPromptContext } from '../prompts'
-import { ProposalStore, TARGET_FORMATS_APPENDIX, type ProposalInput, type ProposalRecord } from '../proposals'
+import { ProposalStore, TARGET_FORMATS_APPENDIX, type ApprovalResult, type ProposalInput, type ProposalRecord } from '../proposals'
 import { safeId, serializeWorkspace } from '../proposals/storage'
 import { parseBody } from '../resume/parse'
-import { splitTemplate } from '../resume/template'
+import { contactItems, isResumeEmail, isResumePhone, splitTemplate } from '../resume/template'
 import type { Workspace } from '../workspace'
 import { readJson, readJsonIfExists, writeAtomic, writeJsonAtomic } from '../workspace/storage'
 import { readBaseSelection, versionPath, type ResumeMeta, type ResumeVersion, type StoredResumeImport } from './base'
@@ -34,10 +34,9 @@ export interface UploadOptions extends ImportRunOptions {
 export interface ImportResult {
   meta: ResumeMeta
   version: ResumeVersion
-  proposals: ProposalRecord[]
+  approval: ApprovalResult
   questions: string[]
   warnings: string[]
-  baseProposal?: ProposalRecord
   diff?: string
 }
 
@@ -89,8 +88,7 @@ function supportingText(proposal: Proposal, find: (value: string) => string | un
 
 function filterProposals(
   model: Proposal[], deterministic: ProposalInput[], identity: Identity, profile: Profile,
-  findQuote: (quote: string) => string | undefined, previously: (quote: string) => string | undefined,
-  fileName: string, latex: boolean
+  findQuote: (quote: string) => string | undefined, fileName: string, latex: boolean
 ): ProposalInput[] {
   const changes = new Set(deterministic.map(({ target }) => identityKey(target, identity)))
   const byId = new Map(profile.facts.map((fact) => ['fact:' + fact.id, fact]))
@@ -105,7 +103,7 @@ function filterProposals(
     const reportedQuote = supportingText(proposal, findQuote)
     if (!reportedQuote) continue
     const realQuote = findQuote(reportedQuote)
-    if (!realQuote || previously(reportedQuote)) continue
+    if (!realQuote) continue
     if (action === 'archive_fact') {
       const current = byId.get(target)
       if (!current || current.status !== 'active' || !reportedQuote ||
@@ -120,10 +118,12 @@ function filterProposals(
     // A model may quote the complete first sentence of a fact and omit a trailing usage instruction.
     // Keep that instruction verbatim and validate approval against the entire current fact.
     const current = action === 'update_fact' ? byId.get(target) : undefined
-    if (current && input.fact && input.before && input.after && /[.!?]$/.test(input.before) &&
-        extractNumbers(input.before).length && current.text.startsWith(input.before + ' ') &&
-        /^ (?:Always|Never|Only|Use|Keep|Include|Avoid)\b/.test(current.text.slice(input.before.length))) {
-      const updated = input.after + current.text.slice(input.before.length)
+    const usagePrefix = current && input.before && input.after && /[.!?]$/.test(input.before) &&
+      extractNumbers(input.before).length ? [input.before, input.after].find((prefix) =>
+        current.text.startsWith(prefix + ' ') &&
+        /^ (?:Always|Never|Only|Use|Keep|Include|Avoid)\b/.test(current.text.slice(prefix.length))) : undefined
+    if (current && input.fact && input.after && usagePrefix) {
+      const updated = input.after + current.text.slice(usagePrefix.length)
       input = { ...input, before: current.text, after: updated, fact: {
         ...input.fact, text: updated, numbers: [...new Set(extractNumbers(updated))]
       } }
@@ -183,19 +183,31 @@ export class ResumeImporter {
     return readJsonIfExists<StoredResumeImport>(join(this.workspace.directory, versionPath(id, version), 'import.json'))
   }
 
+  private baseInput(id: string, version: ResumeVersion, current: Awaited<ReturnType<typeof readBaseSelection>>): ProposalInput {
+    return {
+      action: 'set_base_resume', target: 'resume:' + id,
+      before: current ? current.id + '@' + current.version : null, after: id + '@' + version.id,
+      summary: 'Set ' + version.name + ' as the base resume', fact: null, confidence: 'high',
+      reason: 'Use the selected resume as the base for tailoring.', questions: []
+    }
+  }
+
+  async setBase(id: string, versionId?: string, stageTemplate?: Parameters<ProposalStore['applyImport']>[4]): Promise<ApprovalResult> {
+    const meta = await this.get(id)
+    const version = versionId ? meta?.versions.find((entry) => entry.id === versionId) : meta?.versions.at(-1)
+    if (!meta || !version) throw new Error('The selected resume version does not exist.')
+    const result = await this.proposals.applyImport({ type: 'import', ref: versionPath(id, version.id) }, version.name,
+      async () => [this.baseInput(id, version, await readBaseSelection(this.workspace))], undefined, stageTemplate)
+    if (result.rejectedAsInvalid.length) throw new Error(result.rejectedAsInvalid[0].reasons.join(' '))
+    return result
+  }
+
   async proposeBase(id: string, versionId?: string): Promise<ProposalRecord> {
     const [meta, current] = await Promise.all([this.get(id), readBaseSelection(this.workspace)])
     const version = versionId ? meta?.versions.find((entry) => entry.id === versionId) : meta?.versions.at(-1)
     if (!meta || !version) throw new Error('The selected resume version does not exist.')
-    const [proposal] = await this.proposals.addProposals({ type: 'import', ref: versionPath(id, version.id) }, [{
-      action: 'set_base_resume', target: 'resume:' + id,
-      before: current ? current.id + '@' + current.version : null, after: id + '@' + version.id,
-      summary: 'Set ' + version.name + ' as the base resume', fact: null, confidence: 'high',
-      reason: version.format === 'tex'
-        ? 'Use the selected resume to regenerate the identity, bullet library and locked template.'
-        : 'Use the selected resume to regenerate the identity and bullet library using the current LaTeX template.',
-      questions: []
-    }])
+    const [proposal] = await this.proposals.addProposals({ type: 'import', ref: versionPath(id, version.id) },
+      [this.baseInput(id, version, current)])
     return proposal
   }
 
@@ -222,7 +234,8 @@ export class ResumeImporter {
     const source = await extractText(contents, version.format)
     const baseRequested = isBase || previous?.is_base === true
     const { data, inputs, diff } = await this.analyze(id, version, previousVersion, source, baseRequested, [], options)
-    const meta = await serializeWorkspace(this.workspace, async () => {
+    let savedMeta: ResumeMeta | undefined
+    const approval = await this.proposals.applyImport({ type: 'import', ref: relative }, version.name, async () => {
       signal?.throwIfAborted()
       const current = await this.get(id)
       if (current?.versions.at(-1)?.id !== previousVersion?.id) {
@@ -235,16 +248,17 @@ export class ResumeImporter {
       await Promise.all([
         writeAtomic(join(directory, 'original.' + version.format), contents),
         writeAtomic(join(directory, 'extracted.txt'), source),
-        writeJsonAtomic(join(directory, 'import.json'), { ...data, proposals: inputs })
+        writeJsonAtomic(join(directory, 'import.json'), data)
       ])
       await writeJsonAtomic(this.metaPath(id), meta)
-      return meta
+      savedMeta = meta
+      return baseRequested ? [...inputs, this.baseInput(id, version, await readBaseSelection(this.workspace))] : inputs
+    }, async () => {
+      if (!savedMeta) return
+      if (previous) await writeJsonAtomic(this.metaPath(id), previous)
+      else await rm(this.metaPath(id), { force: true })
     })
-    const proposals = await this.proposals.addProposals({ type: 'import', ref: relative }, inputs)
-    await writeJsonAtomic(join(directory, 'import.json'), { ...data, proposals })
-    const baseProposal = baseRequested ? await this.proposeBase(id, version.id) : undefined
-    return { meta, version, proposals, warnings: data.warnings, questions: data.questions, ...(diff ? { diff } : {}),
-      ...(baseProposal ? { baseProposal } : {}) }
+    return this.importResult((await this.get(id))!, version, data, approval, diff)
   }
 
   async answer(id: string, versionId: string | undefined, question: string, answer: string,
@@ -266,34 +280,40 @@ export class ResumeImporter {
       const [current, source] = await Promise.all([
         this.getVersion(id, version.id), readFile(join(directory, 'extracted.txt'), 'utf8')
       ])
-      if (!current?.questions.includes(question) && !current?.answers?.some((entry) => entry.question === question)) {
+      if (!current?.questions?.includes(question) && !current?.answers?.some((entry) => entry.question === question)) {
         throw new Error('This question does not belong to the selected resume version.')
       }
       const answers = [...(current.answers ?? []).filter((entry) => entry.question !== question), { question, answer: answer.trim() }]
       const answered = { ...current, answers }
-      await writeJsonAtomic(path, answered)
+      await serializeWorkspace(this.workspace, () => writeJsonAtomic(path, answered))
       const { data, inputs, diff } = await this.analyze(id, version, meta.versions[index - 1], source,
         current.baseRequested ?? meta.is_base, answers, options)
-      let saved = false
-      let proposals: ProposalRecord[]
-      try {
-        proposals = await this.proposals.replaceImportProposals(ref, inputs, async (records) => {
-          options.signal?.throwIfAborted()
-          const base = await readBaseSelection(this.workspace)
-          // An approved base keeps its identity and body until a new base approval.
-          const parsed = base?.id === id && base.version === version.id ? answered : data
-          await writeJsonAtomic(path, { ...parsed, warnings: data.warnings, questions: data.questions, proposals: records })
-          saved = true
-        })
-      } catch (error) {
-        if (saved) await writeJsonAtomic(path, answered)
-        throw error
-      }
-      return { meta: (await this.get(id)) ?? meta, version, proposals, warnings: data.warnings, questions: data.questions,
-        ...(diff ? { diff } : {}) }
+      const approval = await this.proposals.applyImport({ type: 'import', ref }, version.name, async () => {
+        options.signal?.throwIfAborted()
+        await writeJsonAtomic(path, data)
+        return inputs
+      }, () => writeJsonAtomic(path, answered))
+      return this.importResult((await this.get(id)) ?? meta, version, data, approval, diff)
     } finally {
       this.answering.delete(ref)
     }
+  }
+
+  dismissQuestions(id: string, version: string): Promise<void> {
+    const ref = versionPath(id, version)
+    return serializeWorkspace(this.workspace, async () => {
+      if (this.answering.has(ref)) throw new Error('Wait for the current answer before dismissing questions.')
+      const data = await this.getVersion(id, version)
+      if (!data) throw new Error('The selected resume version does not exist.')
+      await writeJsonAtomic(join(this.workspace.directory, ref, 'import.json'), { ...data, questions: [] })
+    })
+  }
+
+  private importResult(meta: ResumeMeta, version: ResumeVersion, data: StoredResumeImport, approval: ApprovalResult,
+    diff?: string): ImportResult {
+    return { meta, version, approval, questions: data.questions,
+      warnings: [...data.warnings, ...approval.warnings, ...approval.rejectedAsInvalid.flatMap(({ reasons }) => reasons)],
+      ...(diff ? { diff } : {}) }
   }
 
   private async analyze(id: string, version: ResumeVersion, previousVersion: ResumeVersion | undefined, source: string,
@@ -330,21 +350,24 @@ export class ResumeImporter {
     signal?.throwIfAborted()
 
     const find = sourceFinder(source, isTex)
-    const previously = previousText === undefined ? () => undefined : sourceFinder(previousText, previousVersion!.format === 'tex')
     const derived = parsedBody && parts ? deriveIdentity(parsedBody, parts.header, json.header.name) : json.identity
-    // Retain separately approved contact fields when the import schema provides no contact fields.
-    if (identity.contact) derived.contact = identity.contact
+    if (!parsedBody && json.header.name.trim()) derived.name = json.header.name.trim()
+    const contact = contactItems(json.header.contact_lines).map((value) => value.replace(/^(?:email|phone|tel):\s*/i, ''))
+    const email = contact.find(isResumeEmail)
+    const phone = contact.find(isResumePhone)
+    if (email || phone) derived.contact = { ...derived.contact, ...(email ? { email } : {}), ...(phone ? { phone } : {}) }
     const quote = (value: string): string => {
       if (!value.includes('\n')) return find(value) ?? ''
       const role = value.split('\n')
+      if (!isTex) return role.every((field) => find(field)) ? find(role[0]) ?? '' : ''
       const block = Array.from(source.matchAll(/^[ \t]*\\resumeSubheading\s*(?:\{[^{}\r\n]*\}\s*){4}/gm),
         (match) => match[0].trimEnd()).find((entry) => role.every((field) => sourceFinder(entry, true)(field)))
       return block ?? find(role[0]) ?? ''
     }
-    const deterministic = parsedBody ? identityCandidates(identity, derived, quote) : []
+    const deterministic = identityCandidates(identity, derived, quote)
     const inputs = [
-      ...deterministic.filter((proposal) => proposal.sourceQuote && !previously(proposal.sourceQuote)),
-      ...filterProposals(json.proposals, deterministic, identity, profile, find, previously, version.name, !!parsedBody)
+      ...deterministic.filter((proposal) => proposal.sourceQuote),
+      ...filterProposals(json.proposals, deterministic, identity, profile, find, version.name, !!parsedBody)
     ].map((proposal) => answers.length ? { ...proposal, questions: proposal.questions.filter((question) =>
       !answers.some((entry) => entry.question === question)) } : proposal)
     const warnings = parserWarning ? [...json.warnings, parserWarning] : [...json.warnings]

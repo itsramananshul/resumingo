@@ -2,8 +2,9 @@ import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { basename, join } from 'node:path'
 import type { AtsChecks, Identity, MyRules, Profile, ResumeBullet, Settings, Skills, WorkspaceInfo } from '../../shared/types'
+import { Changes } from '../proposals/storage'
 import { WorkspaceGit } from './git'
-import { loadSettings } from './settings'
+import { initializeTailoringSettings, loadSettings } from './settings'
 import { readJson, writeAtomic, writeJsonAtomic } from './storage'
 
 interface WorkspaceJson {
@@ -36,7 +37,7 @@ const emptyFiles: Partial<WorkspaceJson> = {
     education: { school: '', degree: '', gpa: '', graduation: '' },
     roles: []
   },
-  'profile/skills.json': { verified: [], comfortable: [], never_claim: [], soft: [] },
+  'profile/skills.json': { verified: [], comfortable: [], soft: [] },
   'profile/bullet_library.json': []
 }
 
@@ -86,9 +87,18 @@ export class Workspace {
       ))
     ])
 
+    await initializeTailoringSettings(this.directory, this.packageDir)
     const info = { name: basename(this.directory), path: this.directory }
     try {
       await this.git.init()
+      const skillsPath = 'profile/skills.json'
+      const migration = new Changes(this)
+      const skills = await migration.readOptionalJson<Skills & { never_claim?: unknown }>(skillsPath)
+      if (skills && Object.hasOwn(skills, 'never_claim')) {
+        const { never_claim: _legacy, ...current } = skills
+        migration.setJson(skillsPath, current)
+        await migration.commit('Removed the legacy skill list', await migration.contentChanges())
+      }
       return { ...info, gitReady: true }
     } catch (error) {
       return { ...info, gitReady: false, gitError: error instanceof Error ? error.message : String(error) }

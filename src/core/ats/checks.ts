@@ -1,4 +1,6 @@
 import type { AtsStatus } from '../../shared/types'
+import { excludedKeywords } from '../lint'
+import { gpaFrom, minimumGpa } from '../pipeline/graduation'
 import { extractNumbers } from '../import/seed'
 import { checkParseIntegrity } from '../pdf/integrity'
 import { checkLayout, groupLines, standardHeading } from '../pdf/layout'
@@ -71,11 +73,14 @@ function jobTitleCheck(input: DeterministicInput): DeterministicCheck {
   return { id: 'job_title_match', label: config.label, method: 'deterministic', weight: config.weight, status, reason, evidence, fixes }
 }
 
-function educationCheck(input: DeterministicInput): DeterministicCheck {
-  const { job, identity, checks } = input
+export function educationCheck({ job, identity, checks, graduationOverride, requirements, body }:
+  Pick<DeterministicInput, 'job' | 'identity' | 'checks' | 'graduationOverride' | 'requirements'> & Partial<Pick<DeterministicInput, 'body'>>): DeterministicCheck {
   const config = checks.checks.find(({ id }) => id === 'education_match')!
   const windowText = job.graduation_window.trim()
-  const graduation = identity.education.graduation
+  const graduationAnswer = requirements?.find(({ kind }) => kind === 'graduation')?.answer
+  const graduation = graduationOverride?.value ?? graduationAnswer?.value ?? body?.education.date ?? identity.education.graduation
+  const overrideNote = graduationOverride && 'graduation date overridden by the user for this run (profile: ' +
+    (graduationOverride.profile || 'unknown') + ')'
   const eligibility: EligibilityFlag[] = []
   const evidence: string[] = [identity.education.degree || 'Degree (unknown)']
   const fixes: string[] = []
@@ -88,22 +93,48 @@ function educationCheck(input: DeterministicInput): DeterministicCheck {
     evidence.push('Graduation: ' + (graduation || '(unknown)') + ' vs required ' + windowText)
     if (!gradDate) {
       status = 'almost'
-      reason = 'Degree and field match, but the graduation date could not be read from the profile.'
-      eligibility.push({ requirement: windowText, meets: 'unknown', note: 'Graduation date could not be read from the profile.' })
+      const note = 'Graduation date could not be read from ' + (graduationOverride ? 'the run override.' : 'the profile.')
+      reason = 'Degree and field match. ' + note
+      eligibility.push({ requirement: windowText, meets: 'unknown', note })
     } else if (graduationMeets(gradDate, window)) {
-      status = 'good'
       reason = 'Degree and field match and graduation (' + graduation + ') is within the required window.'
+      eligibility.push({ requirement: windowText, meets: 'yes', note: graduation + ' falls within the required window.' })
     } else {
       status = 'needs_work'
       reason = 'Degree and field match, but the required graduation window (' + windowText + ') is not met by ' +
         (graduation || 'the resume') + '.'
-      fixes.push('Never change the graduation date. Review the window before applying.')
+      fixes.push(graduationOverride ? 'Review the run date and the window before applying.' :
+        'Never change the graduation date. Review the window before applying.')
       eligibility.push({
         requirement: windowText,
         meets: 'no',
-        note: 'The resume says ' + (graduation || 'unknown') + '. Never change the date to pass; decide whether to apply.'
+        note: 'The resume says ' + (graduation || 'unknown') + '. ' + (graduationOverride
+          ? 'Review the run date and the window before applying.' : 'Never change the date to pass; decide whether to apply.')
       })
     }
+  } else if (windowText && graduationOverride) {
+    status = 'almost'
+    eligibility.push({ requirement: windowText, meets: 'unknown', note: 'The posting graduation window could not be read.' })
+  }
+  if (overrideNote) {
+    reason += ' (' + overrideNote + ').'
+    for (const flag of eligibility) {
+      flag.note += ' (' + overrideNote + ').'
+      flag.overridden = true
+    }
+  }
+
+  const gpaRequirement = requirements?.find(({ kind }) => kind === 'gpa')
+  const minimum = gpaRequirement?.suggested ?? minimumGpa(job.education_requirements)
+  if (minimum) {
+    const title = gpaRequirement?.posting ?? 'A minimum GPA of ' + minimum
+    const actual = gpaRequirement?.answer?.value ?? gpaRequirement?.current ??
+      (body ? gpaFrom(body.education.degree_line) : identity.education.gpa)
+    const meets = !actual ? 'unknown' : Number(actual) >= Number(minimum) ? 'yes' : 'no'
+    const note = actual ? 'The resume says ' + actual + '.' : 'The resume has no GPA listed.'
+    eligibility.push({ requirement: title, meets, note })
+    evidence.push('GPA: ' + (actual || '(not listed)') + ' vs minimum ' + minimum)
+    if (meets !== 'yes' && status === 'good') status = meets === 'no' ? 'needs_work' : 'almost'
   }
 
   return {
@@ -125,8 +156,12 @@ function hardSkillsCheck(input: DeterministicInput): DeterministicCheck {
   const config = checks.checks.find(({ id }) => id === 'hard_skills_keywords')!
   const sections = resumeSections(body, headerText(input))
   const t = thresholds(config, { good: 0.75, almost: 0.5 })
-  const result = evaluateHardSkills(job, pdf.text, sections, skills, {
-    maxRepeats: settings.resume.max_keyword_repeats,
+  const excluded = excludedKeywords(body, input.identity, job)
+  const isStrict = settings.resume.strictness === 'strict'
+  const skillJob = { ...job, hard_skills: job.hard_skills.filter(({ term }) => !excluded(term))
+    .map((skill) => ({ ...skill, aliases: skill.aliases.filter((alias) => !excluded(alias)) })) }
+  const result = evaluateHardSkills(skillJob, pdf.text, sections, skills, {
+    maxRepeats: isStrict ? settings.resume.max_keyword_repeats : Infinity,
     good: t.good,
     almost: t.almost
   })
@@ -227,9 +262,6 @@ function formatCheck(input: DeterministicInput): DeterministicCheck {
   const blocking = lint.filter(({ severity }) => severity === 'blocking' || severity === 'major')
   const issues: string[] = []
   if (pdf.pageCount !== 1) issues.push('The resume has ' + pdf.pageCount + ' pages.')
-  for (const { path, line, page } of result.orphans) {
-    issues.push('Orphan line at ' + path + ' on page ' + page + ' (“' + line + '”).')
-  }
   for (const { where, rule, detail } of blocking) issues.push(where + ' (' + rule + '). ' + detail)
   const limits = settings.layout_knobs
   for (const name of ['line_spacing', 'section_spacing_pt', 'bullet_gap_pt', 'entry_gap_pt'] as const) {
@@ -244,9 +276,10 @@ function formatCheck(input: DeterministicInput): DeterministicCheck {
     }
   }
   const status: AtsStatus = issues.length ? 'blocked' : 'good'
-  const reason = issues.length
-    ? issues.join(' ')
-    : 'Exactly one page, with no orphan lines or blocking or major lint violations. Layout knobs are within limits.'
+  const warnings = result.orphans.map(({ path, line, page }) =>
+    'Orphan line at ' + path + ' on page ' + page + ' ("' + line + '").')
+  const reason = (issues.length ? issues.join(' ') :
+    'Exactly one page. Layout knobs are within limits.') + (warnings.length ? ' ' + warnings.join(' ') : '')
   const evidence = ['Pages: ' + pdf.pageCount, result.orphans.length + ' orphan(s)', lint.length + ' lint violation(s)']
   const fixes = result.orphans.slice(0, 3).map(({ path }) => 'Shorten or extend the bullet at ' + path + '.')
     .concat(blocking.slice(0, 3).map(({ where, detail }) => where + ': ' + detail))
@@ -279,7 +312,7 @@ export function knockoutFlags(job: DeterministicInput['job']): EligibilityFlag[]
       note: 'Graduation window requirement; see the Education Match check.'
     })
   }
-  if (job.work_authorization.trim() && /visa|sponsorship|authorized|citizen/i.test(job.work_authorization)) {
+  if (job.work_authorization.trim()) {
     flags.push({
       requirement: 'Work authorization (' + job.work_authorization.trim() + ')',
       meets: 'unknown',

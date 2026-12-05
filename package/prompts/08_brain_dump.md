@@ -5,7 +5,7 @@ How to work:
 2. For each concrete, checkable thing, create one proposal:
    - `add_fact` for something new. Write the fact as one atomic, plain sentence in resume ready wording, without inflating it. Keep his numbers exactly; never round up, never add a number he did not say.
    - `update_fact` if it corrects or extends an existing fact (quote the old fact in before).
-   - `add_skill` or `move_skill` for skills, with evidence.
+   - `add_skill` or `move_skill` for skills, with evidence. Use verified or comfortable for hard skills, and soft for soft skills.
    - `update_rule` if he states a preference about his resume or the app ("never mention X", "always call it Y").
 3. Every proposal quotes the exact words from the note that support it (source.type = "brain_dump", source.ref = the entry id).
 4. Be skeptical in his favor: if a claim is vague ("a lot of users", "made it way faster"), do not invent a number. Propose the fact without the number and add a question asking for the real figure, or what kind of number it is (active users or waitlist registrations, internal test or production).

@@ -12,7 +12,6 @@ These rules apply to every word the agents put into the resume body. The determi
 6. No hidden text, white text, tiny text, or keyword lists stuffed into the body. No repeating a keyword more than 3 times on the page.
 7. One page. The compiled PDF must have exactly 1 page.
 8. No first person pronouns ("I", "my") in bullets.
-9. No skill from the "Never claim" list in the skills inventory.
 
 ## Writing rules (agents follow, reviewer checks)
 

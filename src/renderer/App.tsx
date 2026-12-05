@@ -5,6 +5,7 @@ import NotesScreen from './features/notes/NotesScreen'
 import HistoryScreen from './features/history/HistoryScreen'
 import DoctorScreen from './features/doctor/DoctorScreen'
 import { useDoctor } from './features/doctor/useDoctor'
+import { LegalGate } from './features/legal/LegalGate'
 import { WorkspaceShell } from './features/shell/WorkspaceShell'
 
 const RunsScreen = lazy(() => import('./features/runs/RunsScreen'))
@@ -17,6 +18,10 @@ const ProfileScreen = lazy(() => import('./features/profile/ProfileScreen'))
 const SettingsScreen = lazy(() => import('./features/settings/SettingsScreen'))
 
 export function App() {
+  return <LegalGate><WorkspaceApp /></LegalGate>
+}
+
+function WorkspaceApp() {
   const screen = useCurrentScreen()
   const doctor = useDoctor()
   const view = (() => {

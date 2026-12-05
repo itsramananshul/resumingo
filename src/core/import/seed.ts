@@ -65,21 +65,12 @@ export function parseSeedSkills(markdown: string): Skills {
   const skillRows = (section: number) =>
     (sections.get(section) ?? '').split(/\r?\n/).map(cells)
       .filter(([name, value]) => name && value && !/^(Skill|Competency|-+)$/.test(name))
-  const forbidden = (sections.get(3) ?? '').split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith('These') && !line.startsWith('_'))
-    .join(', ')
-    .replace(/\([^)]*\)/g, '')
-    .replace(/\s+unless\b.*$/i, '')
-    .split(',').map((name) => name.trim()).filter(Boolean)
-
   return {
     verified: skillRows(1).map(([skill, category, refs]) => ({ skill, category, evidence: evidence(refs ?? '') })),
     comfortable: skillRows(2).map(([skill, evidenceText]) => ({
       skill, category: '', evidence: [evidenceText]
     })),
-    never_claim: [...new Set(forbidden)],
-    soft: skillRows(4).map(([competency, refs]) => ({ competency, evidence: evidence(refs) }))
+    soft: (skillRows(4).length ? skillRows(4) : skillRows(3)).map(([competency, refs]) => ({ competency, evidence: evidence(refs) }))
   }
 }
 
@@ -101,7 +92,7 @@ export async function loadSeed(packageDir: string, timestamp?: string, sourceDir
     readFile(join(directory, 'skills_inventory.md'), 'utf8'),
     readJson<Identity>(join(directory, 'identity.json'))
   ])
-  // These are candidates for import review. The workspace is not modified here.
+  // Load the seed without modifying the workspace.
   const { name, education, roles, contact } = identity
   const source = sourceDirectory ? {
     ref: 'profile/seed-sources/' + createHash('sha256').update(profile).digest('hex') + '.md',

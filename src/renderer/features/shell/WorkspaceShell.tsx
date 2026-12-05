@@ -69,7 +69,7 @@ export function WorkspaceShell({ screen, doctor, children }: {
   function refreshProfile() {
     void invoke('profile:get', undefined).then(({ facts, identity, skills, bulletLibrary }) =>
       setEmptyProfile(!facts.length && !identity.name && !identity.roles.length &&
-        !skills.verified.length && !skills.comfortable.length && !skills.soft.length && !skills.never_claim.length && !bulletLibrary.length)
+        !skills.verified.length && !skills.comfortable.length && !skills.soft.length && !bulletLibrary.length)
     ).catch(() => {})
   }
 
@@ -192,7 +192,7 @@ export function WorkspaceShell({ screen, doctor, children }: {
           className={cn('min-w-0 flex-1 overflow-auto overscroll-contain', chatFull && 'hidden')}
           onScroll={(event) => scrollPositions.current.set(route, event.currentTarget.scrollTop)}>
           {error && <p role="alert" className="m-4 break-words text-sm text-bad">{error}</p>}
-          {emptyProfile && screen.screen === 'runs' && <Welcome key={workspace?.path} onReview={() => setPending(true)} />}
+          {emptyProfile && screen.screen === 'runs' && <Welcome key={workspace?.path} />}
           {children}
         </main>
         {dock && !chatFull && <div role="separator" aria-label="Assistant width" aria-orientation="vertical"

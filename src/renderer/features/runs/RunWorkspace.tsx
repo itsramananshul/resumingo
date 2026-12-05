@@ -6,17 +6,21 @@ import {
   AlertTriangle, ChevronLeft, Download, FileText, FolderOpen, Pause,
   Play, RotateCw, Sparkles, Square, TerminalSquare
 } from 'lucide-react'
-import type { RunState, RunStepId, StepStatus } from '../../../shared/run'
+import type { RequirementKind, RunState, RunStepId, StepStatus } from '../../../shared/run'
 import { AtsReportView } from './AtsReportView'
 import { DebateView } from './DebateView'
 import { DiffView } from './DiffView'
+import { GraduationOverrideControl } from './GraduationOverrideControl'
+import { GapCard } from './GapCard'
+import { RequirementCard } from './RequirementCard'
+import { LayoutView } from './LayoutView'
 import { LatexView } from './LatexView'
 import { PdfPanel } from './PdfPanel'
 import { Badge, Button, Skeleton, Spinner } from '../../components/ui'
 import { cn } from '../../lib/cn'
 import { useUnsavedChanges } from '../../lib/router'
 
-type Tab = 'debate' | 'diff' | 'latex' | 'ats' | 'pdf'
+type Tab = 'debate' | 'diff' | 'latex' | 'ats' | 'pdf' | 'layout'
 
 const STEP_ORDER: { id: RunStepId; label: string }[] = [
   { id: 'extract', label: 'Extract' },
@@ -42,8 +46,9 @@ export default function RunWorkspace({ runId }: { runId: string }) {
   const [busy, setBusy] = useState<string>('')
   const [actionError, setActionError] = useState('')
   const [dirty, setDirty] = useState(false)
+  const [editingRequirements, setEditingRequirements] = useState<RequirementKind[]>([])
   const [edited, setEdited] = useState(false)
-  useUnsavedChanges(dirty)
+  useUnsavedChanges(dirty || editingRequirements.length > 0)
 
   useAppEvent('run:updated', (payload) => { if (payload.id === runId) setData(payload) })
   useAppEvent('run:progress', (payload) => {
@@ -63,9 +68,13 @@ export default function RunWorkspace({ runId }: { runId: string }) {
   }
 
   const tailors = state?.status === 'analyzed'
+  const needsRequirement = state?.requirements?.some(({ kind, answer }) => kind !== 'work_authorization' && !answer)
   const isRunning = state?.status === 'analyzing' || state?.status === 'tailoring'
   const exportStatus = state?.steps.export.status
   const needsRebuild = exportStatus !== 'done' && (edited || (state?.status === 'completed' && !!state.body))
+  useEffect(() => { if (state?.waitingForGaps) setTab('pdf') }, [state?.waitingForGaps])
+  useEffect(() => { if (state?.strategy?.conflicts.some(({ answer }) => !answer)) setTab('debate') }, [state?.strategy])
+  useEffect(() => { if (state?.layoutPause) setTab('layout') }, [state?.layoutPause?.pages])
   useEffect(() => { if (exportStatus === 'done') setEdited(false) }, [exportStatus])
   const runFolderPath = workspace.data && state ? workspace.data.path.replace(/[\\/]+$/, '') + '/runs/' + state.id : undefined
 
@@ -94,8 +103,11 @@ export default function RunWorkspace({ runId }: { runId: string }) {
   }
 
   const statusMeta = runStatusMeta[state.status]
-  const eligibility = state.baselineAts?.eligibility.find((flag) => flag.meets === 'no')
-  const eligibilityMessage = state.baselineAts?.fit_warning || (eligibility && `${eligibility.requirement}. ${eligibility.note}`)
+  const override = state.graduationOverride
+  const eligibility = state.baselineAts?.eligibility.find((flag) => flag.meets === 'no' && !flag.overridden)
+  const fitWarning = state.baselineAts?.fit_warning
+  const eligibilityMessage = fitWarning ||
+    (eligibility && `${eligibility.requirement}. ${eligibility.note}`)
 
   function changeTab(next: Tab) {
     if (next === tab || busy.startsWith('edit:') || (dirty && !window.confirm('Discard your unsaved bullet edit?'))) return
@@ -111,7 +123,7 @@ export default function RunWorkspace({ runId }: { runId: string }) {
   return (
     <div className="run-workspace flex h-full min-h-0 flex-col" data-tab={tab}>
       {/* Header */}
-      <header className="shrink-0 border-b border-border/80 px-4 py-3">
+      <header className="max-h-[65vh] shrink-0 overflow-y-auto border-b border-border/80 px-4 py-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <a href={'#runs'} className="mb-1 inline-flex min-h-6 items-center gap-1 text-xs text-muted hover:text-foreground">
@@ -132,12 +144,21 @@ export default function RunWorkspace({ runId }: { runId: string }) {
                 </>
               )}
               <span className="tabular-nums">Before {scoreLabel(state.scoreBefore)}</span>
+              {state.match && <span className="tabular-nums">ATS match {state.match.rate}% ? Best achievable {state.match.best}% ? Target {state.match.target}%</span>}
               <span className="tabular-nums">After {scoreLabel(state.scoreAfter)}</span>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {!(tailors && state.requirements?.some(({ kind }) => kind === 'graduation')) && <GraduationOverrideControl key={runId} state={state} disabled={!!busy || isRunning}
+              onSave={(updated) => {
+                setData(updated)
+                if (updated.body && state.steps.agreement.status === 'done' && updated.steps.export.status === 'pending' &&
+                    (updated.body.education.date !== state.body?.education.date || updated.steps.export.status !== state.steps.export.status)) {
+                  setEdited(true)
+                }
+              }} />}
             {tailors && (
-              <Button disabled={!!busy} onClick={() => void action('tailor', () => invoke('runs:tailor', { id: runId }))}>
+              <Button disabled={!!busy || needsRequirement || editingRequirements.length > 0} onClick={() => void action('tailor', () => invoke('runs:tailor', { id: runId }))}>
                 {busy === 'tailor' ? <Spinner /> : <Sparkles size={15} aria-hidden />} Tailor
               </Button>
             )}
@@ -190,7 +211,36 @@ export default function RunWorkspace({ runId }: { runId: string }) {
           }}>{busy === 'rebuild' ? <Spinner /> : <RotateCw size={14} aria-hidden />} Rebuild PDF</Button>
         </div>}
 
+        {tailors && !!state.requirements?.length && <RequirementCard requirements={state.requirements} busy={!!busy}
+          onEditing={(kind, editing) => setEditingRequirements((current) => editing
+            ? [...new Set([...current, kind])] : current.filter((item) => item !== kind))}
+          onSave={async (kind, choice, value) => {
+            let saved = false
+            await action('requirement', async () => {
+              const updated = await invoke('runs:setRequirement', { id: runId, kind, choice, value })
+              setData(updated)
+              saved = true
+            })
+            return saved
+          }} />}
+        {state.match && state.match.best < state.match.target && state.match.gaps.length > 0 && state.gapChoices === undefined && (
+          <GapCard match={state.match} busy={!!busy} onAnswer={(keywords) => {
+            void action('gap-choice', async () => {
+              setData(await invoke('runs:answerGaps', { id: runId, keywords }))
+            })
+          }} />
+        )}
+        {!!state.gapChoices?.length && <p role="status" className="mt-2 break-words text-sm text-warn">
+          <strong>Added at your request.</strong> {state.gapChoices.join(', ')}
+        </p>}
+        {state.match?.note && <p className="mt-2 text-xs text-muted">{state.match.note}</p>}
         {/* Eligibility banner, shown as soon as the baseline ATS is ready */}
+        {override && (
+          <div role="status" className="mt-3 flex items-start gap-2 rounded-md border border-warn/50 bg-warn/10 px-3 py-2">
+            <AlertTriangle size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-warn" />
+            <p className="min-w-0 break-words text-sm text-warn"><strong>Graduation date overridden for this run: {override.value}</strong> (profile: {override.profile || 'unknown'})</p>
+          </div>
+        )}
         {eligibilityMessage && tab !== 'ats' && (
           <div className="mt-3 flex items-start gap-2 rounded-md border border-warn/25 bg-warn/5 px-3 py-2">
             <AlertTriangle size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-warn" />
@@ -237,7 +287,7 @@ export default function RunWorkspace({ runId }: { runId: string }) {
 
         {/* Center tabs */}
           <div role="group" aria-label="Run views" className="run-views flex min-w-0 flex-wrap items-center gap-1 border-b border-border/70 px-2 py-1">
-            {([['debate', 'Debate'], ['diff', 'Diff'], ['latex', 'LaTeX'], ['ats', 'ATS Report'], ['pdf', 'PDF preview']] as [Tab, string][]).map(([id, label]) => (
+            {([['debate', 'Debate'], ['diff', 'Diff'], ['latex', 'LaTeX'], ['layout', 'Layout'], ['ats', 'ATS Report'], ['pdf', 'PDF preview']] as [Tab, string][]).map(([id, label]) => (
               <button key={id} type="button" onClick={() => changeTab(id)} aria-pressed={tab === id} disabled={busy.startsWith('edit:')}
                 className={cn('flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[13px] font-medium transition-colors',
                   id === 'pdf' && 'run-preview-tab',
@@ -251,6 +301,8 @@ export default function RunWorkspace({ runId }: { runId: string }) {
             {tab === 'debate' && <DebateView state={state} onEditBullets={() => changeTab('diff')} />}
             {tab === 'diff' && <DiffView state={state} busy={busy} onBusy={setBusy} onDirty={setDirty}
               onUpdate={setData} onEdited={() => setEdited(true)} />}
+            {tab === 'layout' && <LayoutView state={state} busy={busy} onEdit={() => changeTab('diff')}
+              onContinue={resumeRun} onAccept={() => void action('accept-layout', () => invoke('runs:acceptLayout', { id: runId }))} />}
             {tab === 'latex' && <LatexView runId={runId} />}
             {tab === 'ats' && (
               state.baselineAts || state.finalAts ? (

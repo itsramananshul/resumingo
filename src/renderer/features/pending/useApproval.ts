@@ -6,11 +6,11 @@ import type { ApprovalResult } from '../../../core/proposals'
 export function useApprovalFeedback() {
   const invoke = useInvoke()
   const toast = useToast()
-  return useCallback((result: ApprovalResult) => {
+  return useCallback((result: ApprovalResult, title?: string) => {
     const { applied, sha, warnings } = result
     if (!applied.length) return
     toast({
-      title: applied.length === 1 ? 'Change approved' : applied.length + ' changes approved',
+      title: title ?? (applied.length === 1 ? 'Change approved' : applied.length + ' changes approved'),
       description: warnings.join(' ') || undefined,
       duration: 10000,
       action: sha ? {

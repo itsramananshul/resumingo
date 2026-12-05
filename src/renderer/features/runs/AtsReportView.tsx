@@ -47,6 +47,9 @@ export function AtsReportView({ report, before, jobTitle }: {
         </div>
       )}
 
+      {!!shown.addedAtRequest?.length && <p role="status" className="border-b border-warn/25 bg-warn/10 px-4 py-2 text-sm text-warn">
+        <strong>Added at your request.</strong> {shown.addedAtRequest.join(', ')}
+      </p>}
       <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-2.5">
         <div className="flex items-center gap-2.5">
           <p className={cn('rounded-md px-2.5 py-1.5 text-sm font-semibold tabular-nums',
@@ -257,12 +260,12 @@ function EligibilityDetails({ flags }: { flags: ScoredReport['eligibility'] }) {
     <section className="rounded-lg border border-border bg-panel p-3.5">
       <h3 className="mb-2 text-[13px] font-semibold">Eligibility requirements</h3>
       <ul className="space-y-2">
-        {flags.map(({ requirement, meets, note }) => (
+        {flags.map(({ requirement, meets, note, overridden }) => (
           <li key={requirement}>
             <div className="flex flex-wrap items-center gap-x-2 text-[13px]">
               <span className="font-medium">{requirement}</span>
               <span className={cn('text-xs font-medium', meets === 'yes' ? 'text-good' : meets === 'no' ? 'text-bad' : 'text-muted')}>
-                {meets === 'yes' ? 'Met' : meets === 'no' ? 'Unmet' : 'Unknown'}
+                {meets === 'yes' ? 'Met' : meets === 'no' ? 'Unmet' : 'Unknown'}{overridden ? ' (overridden)' : ''}
               </span>
             </div>
             <p className="text-xs leading-relaxed text-muted">{note}</p>

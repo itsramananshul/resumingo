@@ -5,10 +5,20 @@ import { writeAtomic } from '../workspace/storage'
 
 const pending = new Map<string, Promise<unknown>>()
 
-export class StaleProposalError extends Error {}
+export class StaleProposalError extends Error {
+  constructor(message: string, readonly current: string | null, readonly canRefresh = true,
+    readonly alreadyApplied = false) {
+    super(message)
+  }
+}
 
 export function assertExact(before: string | null, current: string | null): void {
-  if (before !== current) throw new StaleProposalError('The current value has changed. Refresh this proposal before approving.')
+  if (before !== current) throw new StaleProposalError('The current value has changed. Refresh this proposal before approving.', current)
+}
+
+export function assertText(before: string | null, current: unknown): void {
+  if (current != null && typeof current !== 'string') throw new Error('The target does not contain text.')
+  assertExact(before || null, current || null)
 }
 
 export function serializeWorkspace<T>(workspace: Workspace, operation: () => Promise<T>): Promise<T> {
@@ -55,7 +65,7 @@ export class Changes {
   private readonly json = new Map<string, unknown>()
   private readonly staged = new Map<string, { type: 'text' | 'json'; value: unknown }>()
 
-  constructor(readonly workspace: Workspace) {}
+  constructor(readonly workspace: Workspace, readonly hasBaseTemplatePreview = false) {}
 
   private original(path: string): Promise<Buffer | undefined> {
     let entry = this.entries.get(path)
@@ -67,11 +77,16 @@ export class Changes {
   }
 
   async readText(path: string): Promise<string> {
+    const value = await this.readOptionalText(path)
+    if (value === undefined) throw new Error('Workspace file is missing: ' + path)
+    return value
+  }
+
+  async readOptionalText(path: string): Promise<string | undefined> {
     const staged = this.staged.get(path)
     if (staged) return staged.type === 'text' ? staged.value as string : JSON.stringify(staged.value, null, 2) + '\n'
     const value = await this.original(path)
-    if (!value) throw new Error('Workspace file is missing: ' + path)
-    return value.toString('utf8')
+    return value?.toString('utf8')
   }
 
   async readJson<T>(path: string): Promise<T> {

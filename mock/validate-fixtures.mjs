@@ -35,6 +35,10 @@ const SCHEMA_MAP = {
   "assistant_gpa.json": "assistant_turn.schema.json",
   "assistant_ats_rule.json": "assistant_turn.schema.json",
   "assistant_generic.json": "assistant_turn.schema.json",
+  "assistant_run.json": "assistant_turn.schema.json",
+  "research.json": "job_research.schema.json",
+  "strategy.json": "tailoring_strategy.schema.json",
+  "template_from_pdf.json": "template_parameters.schema.json",
 };
 
 // ---- built in validator ------------------------------------------------------

@@ -1,5 +1,5 @@
 import { once } from 'node:events'
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, sep } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -8,6 +8,7 @@ import { startWebServer } from '../src/server'
 import { requestIdBytes, socketPath, speechHeaderBytes, uploadPath, type ServerMessage } from '../src/server/protocol'
 import type { AppEvent, IpcArgs, IpcChannel, IpcResponse } from '../src/shared/ipc'
 import type { RunState } from '../src/shared/run'
+import type { ProposalRecord } from '../src/shared/types'
 import { latexAvailable, packageDir, templatePath } from './fixtures'
 
 let directory: string
@@ -27,13 +28,17 @@ beforeEach(async () => {
   const rendererDir = join(directory, 'renderer')
   await mkdir(rendererDir)
   await writeFile(join(rendererDir, 'index.html'), '<title>Resumingo</title>')
-  server = await startWebServer({ appRoot: dirname(packageDir), rendererDir, mock: true,
+  await launchServer()
+})
+
+async function launchServer() {
+  server = await startWebServer({ appRoot: dirname(packageDir), rendererDir: join(directory, 'renderer'), mock: true,
     workspace: join(directory, 'workspace'), userData: join(directory, 'user-data') })
   token = new URL(server.url).searchParams.get('token')!
   endpoint = new URL(socketPath, server.origin)
   endpoint.protocol = 'ws:'
   endpoint.searchParams.set('token', token)
-})
+}
 
 afterEach(async () => {
   client?.terminate()
@@ -63,7 +68,7 @@ async function handshakeStatus(url: URL, origin: string): Promise<number | undef
   })
 }
 
-async function connect() {
+async function connect({ accept = true } = {}) {
   const socket = client = new WebSocket(endpoint, { origin: server.origin })
   let id = 0
   const events: AppEvent[] = []
@@ -96,7 +101,7 @@ async function connect() {
     })
   }
 
-  return {
+  const rpc = {
     events,
     async invoke<C extends IpcChannel>(channel: C, ...args: IpcArgs<C>): Promise<IpcResponse<C>> {
       const requestId = ++id
@@ -115,10 +120,42 @@ async function connect() {
       await result
     }
   }
+  if (accept) {
+    const legal = await rpc.invoke('app:legal')
+    if (!legal.accepted) await rpc.invoke('app:acceptLegal', { version: legal.version, agreed: true })
+  }
+  return rpc
 }
 
+it('gates web invokes and uploads until acceptance and remembers acceptance on restart', async () => {
+  const rpc = await connect({ accept: false })
+  const legal = await rpc.invoke('app:legal')
+  expect(legal).toMatchObject({ accepted: false, privacyMarkdown: expect.stringContaining('Privacy Policy'),
+    termsMarkdown: expect.stringContaining('Terms of Use') })
+  await rpc.invoke('app:quitLegal')
+  expect((await rpc.invoke('app:legal')).accepted).toBe(false)
+  await expect(rpc.invoke('workspace:get')).rejects.toThrow('Accept the Privacy Policy and Terms')
+  await expect(rpc.invoke('runs:create', { jobDescription: 'A fictional job' })).rejects.toThrow('Accept the Privacy Policy and Terms')
+  await expect(rpc.invoke('resumes:upload', { filePath: 'sample.tex' })).rejects.toThrow('Accept the Privacy Policy and Terms')
+  await expect(rpc.sendAudio('00000000-0000-0000-0000-000000000000', 0.25)).rejects.toThrow('Accept the Privacy Policy and Terms')
+  const blocked = await upload('sample.tex', 'Approved example')
+  expect(blocked.status).toBe(403)
+  expect(await blocked.json()).toMatchObject({ error: expect.stringContaining('Accept the Privacy Policy and Terms') })
+  await expect(readFile(join(directory, 'workspace', 'settings.json'))).rejects.toMatchObject({ code: 'ENOENT' })
+  await rpc.invoke('app:acceptLegal', { version: legal.version, agreed: true })
+  expect((await rpc.invoke('app:legal')).accepted).toBe(true)
+  expect((await rpc.invoke('workspace:get')).name).toBe('workspace')
+  expect((await upload('sample.tex', 'Approved example')).status).toBe(201)
+
+  await server.close()
+  await launchServer()
+  const restarted = await connect({ accept: false })
+  expect(await restarted.invoke('app:legal')).toMatchObject({ version: legal.version, accepted: true })
+  expect((await restarted.invoke('workspace:get')).name).toBe('workspace')
+})
+
 it('serves app:about over the shared web transport', async () => {
-  const { invoke } = await connect()
+  const { invoke } = await connect({ accept: false })
   const root = dirname(packageDir)
   const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
   const about = await invoke('app:about')
@@ -134,6 +171,48 @@ it('serves app:about over the shared web transport', async () => {
     { name: 'pdfjs-dist', version: manifest.dependencies['pdfjs-dist'], license: 'Apache-2.0' },
     { name: 'whisper.cpp', version: '1.9.6', license: 'MIT' }
   ]))
+})
+
+it.skipIf(!await latexAvailable('Web templates'))('lists, previews and saves templates over the web transport', async () => {
+  const { invoke, events } = await connect()
+  const catalog = await invoke('template:list')
+  expect(catalog.presets.map(({ id }) => id)).toEqual(['classic', 'modern', 'compact'])
+  expect(catalog.presets.every(({ thumbnail }) => thumbnail.startsWith('data:image/png;base64,'))).toBe(true)
+  await invoke('seed:propose', undefined)
+  const draft = await invoke('template:generate', { choice: 'compact', requestId: 'web-template' })
+  expect(events).toContainEqual({ type: 'template:progress',
+    payload: { requestId: 'web-template', message: 'Template ready to preview.' } })
+  const preview = await invoke('template:preview', { id: draft.id, options: { footer_text: 'Portfolio on request' } })
+  expect(preview.pageCount).toBe(1)
+  const bytes = await invoke('pdf:read', { path: preview.pdfPath })
+  expect(Buffer.from(bytes.subarray(0, 5)).toString()).toBe('%PDF-')
+  const saved = await invoke('template:save', { id: draft.id, revision: preview.revision })
+  expect(saved.sha).toBeTruthy()
+  expect((await invoke('settings:get')).template).toMatchObject({ choice: 'compact', footer_text: 'Portfolio on request' })
+}, 30_000)
+
+it('refreshes stale proposals and dismisses matches over the shared web transport', async () => {
+  const { invoke, events } = await connect()
+  await invoke('edit:manual', { target: 'identity.name', after: 'Current Fixture' })
+  const workspace = await invoke('workspace:get')
+  const date = new Date().toISOString()
+  const base: ProposalRecord = {
+    id: 'fixture-name', action: 'update_identity', target: 'identity.name', before: '', after: 'New Fixture',
+    fact: null, summary: 'Review name', reason: 'Fixture source.', confidence: 'high', questions: [],
+    origin: { type: 'chat', ref: 'fixture' }, status: 'pending', createdAt: date, updatedAt: date
+  }
+  const match = { ...base, id: 'fixture-match', after: 'Current Fixture' }
+  await appendFile(join(workspace.path, 'proposals', 'history.jsonl'), [base, match].map((record) => JSON.stringify(record) + '\n').join(''))
+  expect(await invoke('proposals:validate', { id: base.id })).toMatchObject({ stale: true, current: 'Current Fixture' })
+  expect(await invoke('proposals:refresh', {})).toMatchObject([
+    { status: 'pending', before: 'Current Fixture', after: 'New Fixture' },
+    { status: 'already_applied', before: 'Current Fixture' }
+  ])
+  expect((await invoke('profile:get')).identity.name).toBe('Current Fixture')
+  await invoke('proposals:dismiss', { id: match.id })
+  expect(events).toContainEqual({ type: 'proposals:changed', payload: { pendingCount: 1 } })
+  expect((await invoke('proposals:approve', { ids: [base.id] })).applied).toHaveLength(1)
+  expect((await invoke('profile:get')).identity.name).toBe('New Fixture')
 })
 
 it('requires the token on uploads and the socket and restricts requests to the app origin', async () => {
@@ -168,6 +247,7 @@ it('invokes Doctor in mock mode, publishes events, and transfers typed binary da
 }, 60_000)
 
 it('stores a file in the current workspace and rejects traversal names', async () => {
+  await connect()
   for (const name of ['../outside.tex', '..\\outside.tex', 'folder/resume.tex', 'C:\\resume.tex', 'resume.tex:stream', 'NUL.tex']) {
     expect((await upload(name, 'example')).status).toBe(400)
   }
@@ -181,17 +261,17 @@ it('stores a file in the current workspace and rejects traversal names', async (
 
 it('reports missing LaTeX in Doctor and in the mock run', async () => {
   const settings = { paths: { latexmk: join(directory, 'missing-latexmk'), pdflatex: join(directory, 'missing-pdflatex') } }
-  await writeFile(join(directory, 'workspace', 'settings.json'), JSON.stringify(settings))
   const rpc = await connect()
+  const workspace = await rpc.invoke('workspace:get')
+  await writeFile(join(workspace.path, 'settings.json'), JSON.stringify(settings))
   const hint = process.platform === 'darwin' ? 'BasicTeX' : process.platform === 'linux' ? 'TeX Live' : 'MiKTeX'
   const doctor = await rpc.invoke('doctor:run')
   expect(doctor.checks.find(({ id }) => id === 'latexmk')).toMatchObject({
     ok: false, fixHint: expect.stringContaining(hint)
   })
-  await rpc.invoke('seed:propose', undefined)
-  const pending = await rpc.invoke('proposals:pending')
-  const approval = await rpc.invoke('proposals:approve', { ids: pending.map(({ id }) => id) })
+  const approval = await rpc.invoke('seed:propose', undefined)
   expect(approval.applied.length).toBeGreaterThan(0)
+  expect(await rpc.invoke('proposals:pending')).toEqual([])
   const posting = await readFile(join(packageDir, '..', 'mock', 'fixtures', 'tql_job_description.txt'), 'utf8')
   const { id } = await rpc.invoke('runs:create', { jobDescription: posting })
   const run = await vi.waitFor(async () => {
@@ -206,19 +286,16 @@ it('reports missing LaTeX in Doctor and in the mock run', async () => {
 
 it.skipIf(!await latexAvailable('Web tailoring'))('completes a mock tailoring run through the web transport', async () => {
   const rpc = await connect()
-  const { proposals } = await rpc.invoke('seed:propose', undefined)
-  expect(proposals).toBeGreaterThan(0)
-  const pending = await rpc.invoke('proposals:pending')
-  const approval = await rpc.invoke('proposals:approve', { ids: pending.map(({ id }) => id) })
-  expect(approval.applied).toHaveLength(proposals)
+  const approval = await rpc.invoke('seed:propose', undefined)
+  expect(approval.applied.length).toBeGreaterThan(0)
+  expect(await rpc.invoke('proposals:pending')).toEqual([])
   const baseline = await readFile(templatePath('resume_baseline_full.tex'), 'utf8')
   const uploaded = await upload('baseline.tex', baseline)
   expect(uploaded.status).toBe(201)
   const { path } = await uploaded.json() as { path: string }
   const resume = await rpc.invoke('resumes:upload', { filePath: path, name: 'Base' })
   await expect(readFile(path)).rejects.toMatchObject({ code: 'ENOENT' })
-  const base = await rpc.invoke('resumes:proposeBase', { id: resume.meta.id, version: resume.version.id })
-  const selection = await rpc.invoke('proposals:approve', { ids: [base.id] })
+  const selection = await rpc.invoke('resumes:setBase', { id: resume.meta.id, version: resume.version.id })
   expect(selection.baseCheck?.onePage).toBe(true)
 
   const posting = await readFile(join(packageDir, '..', 'mock', 'fixtures', 'tql_job_description.txt'), 'utf8')
@@ -230,6 +307,7 @@ it.skipIf(!await latexAvailable('Web tailoring'))('completes a mock tailoring ru
     return run
   }, { timeout: 45_000, interval: 150 })
   await waitFor('analyzed')
+  await rpc.invoke('runs:answerGaps', { id, keywords: [] })
   await rpc.invoke('runs:tailor', { id })
   const completed = await waitFor('completed')
   expect(completed.pages).toBe(1)

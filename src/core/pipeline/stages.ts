@@ -1,18 +1,25 @@
+import { assertTemplateHeader } from '../resume/template'
+import { diffWordsWithSpace } from 'diff'
+import { isDeepStrictEqual } from 'node:util'
 import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { DebateRound, PageFitRound, Review, Revision, RunState, RunStepId } from '../../shared/run'
-import type { JobDescription, ResumeBody, Settings } from '../../shared/types'
-import { compareReports, evaluateAts, scoreResume } from '../ats'
+import type { PageFitRound, Rewrite, RunMatch, RunState, StrategyPlan, RunStepId } from '../../shared/run'
+import type { JobDescription, ResumeBody, ResumeStrictness, Settings } from '../../shared/types'
+import { compareReports, evaluateAts, resumeSections, scoreResume } from '../ats'
+import { scoreJobMatch } from '../ats/match'
 import { lintWorkspace, type LintViolation } from '../lint'
+import { readTailoringMaterial } from '../lint/material'
+import { renderBody } from '../resume/render'
 import type { ModelRunOptions, ModelService, PromptId, Role } from '../models'
 import { extractPdf } from '../pdf'
 import { checkLayout } from '../pdf/layout'
 import { buildPromptContext } from '../prompts'
 import type { Workspace } from '../workspace'
 import { writeAtomic, writeJsonAtomic } from '../workspace/storage'
-import { bulletAt, diffBodies, loadBaseline, preserveUnreportedFacts, withPins } from './body'
-import { compileBody, fitKnobs, json, now, recordReview, serious, transcript } from './support'
+import { bulletAt, diffBodies, loadBaseline, withPins } from './body'
+import { compileBody, fitKnobs, json, now, serious, transcript } from './support'
 import { invalidateRunOutputs } from './outputs'
+import { applyRequirementAnswers, prefillGraduationOverride, prepareRequirements } from './graduation'
 
 export interface Execution {
   id: string
@@ -31,7 +38,7 @@ export interface Execution {
 type Compiled = Awaited<ReturnType<typeof compileBody>>
 type ModelState = { state: RunState; options: ModelRunOptions & { appendix?: string } }
 
-async function modelState(run: Execution, label: string, appendix?: string): Promise<ModelState> {
+async function modelState(run: Execution, label: string, appendix?: string, includeGraduation = true): Promise<ModelState> {
   await run.wait()
   const logDir = join(run.cwd, 'logs')
   const files = new Set(await readdir(logDir).catch((error: NodeJS.ErrnoException) => {
@@ -45,12 +52,17 @@ async function modelState(run: Execution, label: string, appendix?: string): Pro
   }
   const take = (state: RunState): void => {
     const lines = appendix ? [appendix] : []
-    const pinned = state.pinned.flatMap((path) => {
+    const pinned = (label === 'strategy_research' ? [] : state.pinned).flatMap((path) => {
       const bullet = state.body && bulletAt(state.body, path)
       return bullet ? [path + ' = ' + json(bullet)] : []
     })
     if (pinned.length) lines.push('Keep these pinned bullets at their exact paths and preserve their text and facts.\n' + pinned.join('\n'))
-    if (state.pendingDirective) {
+    if (includeGraduation && state.graduationOverride) {
+      lines.push('The user approved a graduation date override for this run. Copy ' + json(state.graduationOverride.value) +
+        ' exactly into education.date. This override takes precedence over the identity graduation date.')
+    }
+    if (state.pendingDirective && label === 'strategy') lines.push('User directive\n' + state.pendingDirective)
+    if (state.pendingDirective && !['baseline_ats', 'final_ats', 'extract_job', 'strategy_research', 'strategy'].includes(label)) {
       lines.push('User directive (outranks both models)\n' + state.pendingDirective)
       const round = state.rounds.at(-1)
       if (round && !round.endedAt) round.directive = [round.directive, state.pendingDirective].filter(Boolean).join('\n')
@@ -66,7 +78,7 @@ async function modelState(run: Execution, label: string, appendix?: string): Pro
 
 async function model<T>(run: Execution, role: Role, prompt: PromptId, label: string,
   getVars: (state: RunState) => Record<string, string> | Promise<Record<string, string>>, appendix?: string): Promise<T> {
-  const { state, options } = await modelState(run, label, appendix)
+  const { state, options } = await modelState(run, label, appendix, role !== 'job_extractor')
   const vars = await getVars(state)
   run.onLog('Calling ' + role.replaceAll('_', ' ') + '.', 'status')
   return (await run.models.runRole<T>(role, prompt, vars, options)).json
@@ -90,22 +102,92 @@ async function write<T>(run: Execution, state: RunState, file: string, data: T):
 
 async function preferences(run: Execution, state: RunState): Promise<Settings> {
   const settings = await run.workspace.read('settings.json')
-  return { ...settings, debate: { ...settings.debate, max_rounds: state.options.maxRounds }, resume: {
-    ...settings.resume, job_title_rule: state.options.jobTitleRule, projects_to_show: state.options.projectsToShow
+  return { ...settings, resume: {
+    ...settings.resume, strictness: state.options.strictness ?? settings.resume.strictness ?? 'own_facts',
+    job_title_rule: state.options.jobTitleRule, projects_to_show: state.options.projectsToShow
   } }
 }
 
-async function promptVars(run: Execution, state: RunState) {
-  const [vars, settings] = await Promise.all([buildPromptContext(run.workspace), preferences(run, state)])
-  return { ...vars, SETTINGS_JSON: json(settings), BULLET_BUDGET: String(settings.resume.bullet_budget),
-    JOB_JSON: json(state.job), BASELINE_ATS_JSON: json(state.baselineAts ?? null), BASELINE_BODY_JSON: json(state.baselineBody ?? null) }
+const strictnessRule: Record<ResumeStrictness, string> = {
+  own_facts: 'Use anything from my material. Reword, combine, and reorder freely. Use only employers, job titles, degrees, schools, and numbers backed by my material.',
+  loose: 'Use my material and reasonable inferences, including implied skills, rounded figures, and totals. Use only employers, job titles, degrees, and schools backed by my material.',
+  none: 'I will check the facts myself. Focus on making the resume persuasive.',
+  strict: 'Use only approved facts and verified or comfortable skills. Cite approved fact IDs for every bullet and follow the profile identity and any per-run answers.'
+}
+
+async function promptVars(run: Execution, state: RunState, body = state.body ?? state.baselineBody) {
+  const [vars, settings, evidence, rules, profile] = await Promise.all([
+    buildPromptContext(run.workspace), preferences(run, state), readTailoringMaterial(run.workspace),
+    run.workspace.read('rules/my_rules.json'), run.workspace.read('profile/profile.json')
+  ])
+  const strictness = settings.resume.strictness ?? 'own_facts'
+  const material = [vars.IDENTITY_JSON, vars.SKILLS_INVENTORY, vars.PROFILE_FACTS]
+  const myRules = { ...rules }
+  if (strictness !== 'strict') {
+    delete myRules.max_keyword_repeats
+    delete myRules.max_bullets_per_opening_verb
+  }
+  if (strictness !== 'strict') {
+    material.push(...profile.facts.flatMap(({ id, text, sources, status }) => [
+      ...(status === 'active' ? [] : [id + ': ' + text]), ...sources.map(({ quote }) => quote)
+    ]), ...evidence.texts)
+  }
+  const answers = (state.requirements ?? []).flatMap(({ kind, answer }) => answer
+    ? [kind + ': ' + (answer.value || '(keep blank)')] : [])
+  return { STRICTNESS_RULE: strictnessRule[strictness] + ' This setting takes precedence over evidence instructions in My Rules.',
+    MY_RULES: vars.MY_RULES + '\n' + json(myRules),
+    JOB_JSON: json(state.job), DRAFT_BODY_JSON: json(body ?? null),
+    TAILORING_MATERIAL: material.join('\n\n') + (body !== state.baselineBody ? '\n\nBase resume\n' + json(state.baselineBody) : ''),
+    RUN_PREFERENCES: [
+      'Projects to show: ' + settings.resume.projects_to_show + '.',
+      settings.resume.job_title_rule === 'summary_line' ? 'Use the job title in a summary line when it fits.' : '',
+      ...answers,
+      ...(state.strategy?.conflicts.flatMap(({ question, answer }) => answer ? [question + ' Answer: ' + answer] : []) ?? []),
+      state.gapChoices?.length ? 'The user requested these capabilities for this run: ' + state.gapChoices.join(', ') +
+        '. Work these terms into skills or relevant bullets naturally. Keep the rest of the evidence rules in force.' : '',
+      state.rounds.at(-2)?.directive ? 'User directive for this rewrite: ' + state.rounds.at(-2)!.directive : ''
+    ].filter(Boolean).join('\n'),
+    ATS_FEEDBACK: state.match ? json(state.match) : '',
+    DRAFT_PLAN: state.strategy?.plan ?? '',
+    EARLIER_BODY_JSON: json(state.rounds.filter((entry) => entry.rewrite).at(-1)?.draft ?? state.baselineBody ?? null),
+    PREVIOUS_NOTE: state.rounds.filter((round) => round.rewrite).at(-1)?.rewrite?.note ?? '',
+    LINT_JSON: json(state.lint)
+  }
 }
 
 async function build(run: Execution, body: ResumeBody, state: RunState, knobs = state.knobs, atsSafe = false) {
   const [settings, template] = await Promise.all([
     preferences(run, state), run.workspace.readText('template/resume_template.tex')
   ])
+  assertTemplateHeader(template, (await run.workspace.read('profile/identity.json')).name)
   return compileBody(body, template, settings, knobs, run.cwd, run.signal, atsSafe)
+}
+
+async function matchCompiled(run: Execution, state: RunState, body: ResumeBody, compiled: Compiled): Promise<RunMatch> {
+  const [settings, identity, skills, profile, checks] = await Promise.all([
+    preferences(run, state), run.workspace.read('profile/identity.json'), run.workspace.read('profile/skills.json'),
+    run.workspace.read('profile/profile.json'), run.workspace.read('rules/ats_checks.json')
+  ])
+  const strictness = settings.resume.strictness ?? 'own_facts'
+  const usesMaterial = strictness === 'own_facts' || strictness === 'loose'
+  const raw = usesMaterial ? await readTailoringMaterial(run.workspace) : undefined
+  const material = [
+    ...profile.facts.filter(({ status }) => usesMaterial || status === 'active').flatMap(({ text, sources }) =>
+      usesMaterial ? [text, ...sources.map(({ quote }) => quote)] : [text]),
+    ...skills.verified.map(({ skill }) => skill), ...skills.comfortable.map(({ skill }) => skill),
+    ...(raw?.texts ?? []),
+    ...((usesMaterial && state.baselineBody) ? resumeSections(state.baselineBody, '').map(({ text }) => text) : []),
+    ...((usesMaterial && !state.baselineBody) ? [compiled.pdf.text] : [])
+  ].join('\n')
+  const deterministic = scoreResume({ settings, identity, skills, checks, body,
+    job: state.job!, pdf: compiled.pdf, layout: compiled.layout, knobs: state.knobs,
+    graduationOverride: state.graduationOverride, requirements: state.requirements })
+  const weak = deterministic.checks.filter(({ status }) => status === 'needs_work' || status === 'almost')
+    .map(({ label, reason }) => label + '. ' + reason)
+  const configured = settings.resume.ats_target ?? 85
+  const target = Number.isFinite(configured) ? Math.max(0, Math.min(100, configured)) : 85
+  return scoreJobMatch({ job: state.job!, identity, body, resumeText: compiled.pdf.text, material, strictness,
+    target, allowed: state.gapChoices, weak })
 }
 
 async function score(run: Execution, body: ResumeBody, pdf: Compiled['pdf'], layout: Compiled['layout'], label: 'baseline_ats' | 'final_ats') {
@@ -113,13 +195,16 @@ async function score(run: Execution, body: ResumeBody, pdf: Compiled['pdf'], lay
   const [settings, identity, skills, checks, lintResult, context] = await Promise.all([
     preferences(run, state), run.workspace.read('profile/identity.json'), run.workspace.read('profile/skills.json'),
     run.workspace.read('rules/ats_checks.json'), lintWorkspace(body, run.workspace, {
-      job: state.job, baselineBody: label === 'baseline_ats' ? body : state.baselineBody
+      job: state.job, options: state.options, baselineBody: label === 'baseline_ats' ? body : state.baselineBody,
+      graduationOverride: state.graduationOverride, requirements: label === 'final_ats' ? state.requirements : undefined,
+      gapChoices: label === 'final_ats' ? state.gapChoices : undefined
     }),
     buildPromptContext(run.workspace)
   ])
   if (!state.job) throw new Error('Extract the job requirements before scoring.')
   const input = { settings, identity, skills, checks, lintResult, body, pdf, layout, job: state.job,
-    knobs: label === 'final_ats' ? state.knobs : undefined }
+    knobs: label === 'final_ats' ? state.knobs : undefined, graduationOverride: state.graduationOverride,
+    requirements: state.requirements }
   const deterministic = scoreResume(input).checks
   run.onLog('Calling ATS evaluator.', 'status')
   return evaluateAts({ ...input, ...options, modelService: run.models, deterministic, resumeText: pdf.text, context: {
@@ -140,18 +225,35 @@ export async function analyze(run: Execution): Promise<void> {
       state.company = job.company
       state.title = job.job_title
       await write(run, state, 'job.json', job)
+      const [identity, settings] = await Promise.all([
+        run.workspace.read('profile/identity.json'), run.workspace.read('settings.json')
+      ])
+      const profile = identity.education.graduation
+      const previous = state.graduationOverride?.value ?? state.baselineBody?.education.date ?? profile
+      prefillGraduationOverride(state, profile, settings.resume.graduation_override)
+      const date = state.graduationOverride?.value ?? profile
+      if (state.body && previous !== date) {
+        const body = { ...state.body, education: { ...state.body.education, date } }
+        await run.setBody(state, body, await lintWorkspace(body, run.workspace, state))
+      }
       done(state, 'extract')
     })
   }
   await step(run, 'baseline_ats', 'Compiling and scoring the base resume.')
   const warnings: string[] = []
-  const body = await loadBaseline(run.workspace, warnings)
+  const options = await preferences(run, await run.read())
+  const body = await loadBaseline(run.workspace, warnings, options.resume.strictness === 'strict')
+  const state = await run.update((state) => { prepareRequirements(state, body) })
+  if (state.graduationOverride) body.education.date = state.graduationOverride.value
   for (const warning of warnings) run.onLog(warning, 'status')
-  const compiled = await build(run, body, await run.read(), {})
+  const compiled = await build(run, body, state, {})
+  const match = await matchCompiled(run, state, body, compiled)
   const report = await score(run, body, compiled.pdf, compiled.layout, 'baseline_ats')
+  report.employer_views.match_rate_percent = match.rate
   await run.wait()
   await run.update(async (state) => {
     state.baselineBody = body
+    state.match = match
     state.baselineWarnings = warnings
     state.baselineAts = report
     state.scoreBefore = report.blocked ? 'Blocked' : report.score
@@ -161,130 +263,173 @@ export async function analyze(run: Execution): Promise<void> {
   })
 }
 
-function reviewVars(run: Execution, state: RunState, round: number, prior?: DebateRound, body = state.body, lint = state.lint) {
-  const tracked = new Set(state.issues.filter(({ status }) => status === 'open' || status === 'rejected_by_claude').map(({ id }) => id))
-  const previous = new Map<string, Review['issues'][number]>()
-  for (const entry of state.rounds) {
-    if (entry.round >= round) break
-    for (const issue of entry.review?.issues ?? []) if (tracked.has(issue.id) || entry.round === prior?.round) previous.set(issue.id, issue)
+function sameBody(before: ResumeBody, after: ResumeBody): boolean {
+  return isDeepStrictEqual({ ...before, notes: '' }, { ...after, notes: '' })
+}
+
+function textChange(before: ResumeBody, after: ResumeBody): number {
+  const left = renderBody(before)
+  const right = renderBody(after)
+  if (left === right) return 0
+  const changed = diffWordsWithSpace(left, right).reduce((count, part) =>
+    count + (part.added || part.removed ? part.value.length : 0), 0)
+  return changed / Math.max(left.length + right.length, 1)
+}
+
+async function planStrategy(run: Execution): Promise<boolean> {
+  const current = await run.read()
+  if (current.strategy) return current.strategy.conflicts.every(({ answer }) => !!answer)
+  if (current.steps.draft.status === 'done' && current.body) return true
+  await step(run, 'draft', 'Planning what to emphasize for this job.')
+  const settings = await preferences(run, current)
+  let research = ''
+  if (settings.models.research_online !== false && await run.models.canResearch?.('drafter')) {
+    try {
+      const { state, options } = await modelState(run, 'strategy_research', undefined, false)
+      const { company, job_title, location, hard_skills } = state.job!
+      const result = await run.models.runRole<{ notes: string; sources: string[] }>('drafter', '12_job_research', {
+        JOB_JSON: json({ company, job_title, location, hard_skills: hard_skills.map(({ term }) => term) })
+      }, { ...options, researchOnline: true, timeoutMs: 90_000 })
+      if (result.json.sources.some((source) => /^https?:\/\//i.test(source))) {
+        research = result.json.notes + '\n' + result.json.sources.join('\n')
+        run.onLog('Online research returned sources during strategy.', 'status')
+      }
+    } catch (error) {
+      run.signal.throwIfAborted()
+      run.onLog('Online research was unavailable. Planning with the posting.', 'status')
+    }
   }
-  return promptVars(run, state).then((vars) => ({ ...vars, ROUND: String(round),
-    PREVIOUS_ISSUES_JSON: json([...previous.values()]), CLAUDE_RESPONSES_JSON: json(prior?.revision?.responses ?? []),
-    DRAFT_BODY_JSON: json(body ?? null), LINT_JSON: json(lint)
-  }))
-}
-
-async function draft(run: Execution): Promise<void> {
-  await step(run, 'draft', 'Drafting a tailored resume.')
+  const { state, options } = await modelState(run, 'strategy', undefined, false)
+  const { json: plan, adapter } = await run.models.runRole<StrategyPlan>('drafter', '11_tailoring_strategy', {
+    ...await promptVars(run, state, state.baselineBody), RESEARCH_NOTES: research
+  }, options)
+  await run.wait()
   await run.update((state) => {
-    if (state.rounds.at(-1)?.endedAt === undefined && state.rounds.length) state.rounds.at(-1)!.endedAt = now()
-    state.rounds.push({ round: (state.rounds.at(-1)?.round ?? 0) + 1, lint: [], startedAt: now() })
+    state.strategy = { ...plan, adapter }
+    if (plan.conflicts.length) {
+      state.status = 'deadlock'
+      state.steps.draft = { status: 'waiting', message: 'Confirm which values to use before drafting.', endedAt: now() }
+    }
   })
-  const body = await model<ResumeBody>(run, 'drafter', '03_claude_draft', 'draft_' + (await run.read()).rounds.at(-1)!.round,
-    (state) => promptVars(run, state))
-  await run.update(async (state) => {
-    const pinned = withPins(body, state)
-    const lint = await lintWorkspace(pinned, run.workspace, state)
-    await run.setBody(state, pinned, lint)
-    Object.assign(state.rounds.at(-1)!, { draft: pinned, lint })
-    done(state, 'draft')
-  })
+  return plan.conflicts.length === 0
 }
 
-function approved(review: Review): boolean {
-  return review.verdict === 'approve' && !review.issues.some(({ severity }) => severity !== 'minor')
-}
-
-function fitApproved(review: Review, state: RunState, before: ResumeBody, after: ResumeBody): boolean {
-  if (approved(review)) return true
-  if (state.steps.agreement.message !== 'Version selected by the user.' || !review.issues.length) return false
-  // A user selection settles a known fit disagreement for that version. The verifier can
-  // still reject new issues, and any blocking or honesty issue always stops the candidate.
-  return review.issues.every((issue) => issue.severity === 'minor' ||
-    (issue.severity === 'major' && ['ats', 'fit'].includes(issue.category) &&
-      state.issues.some(({ problem, location }) => problem === issue.problem && location === issue.location) &&
-      (issue.location === 'summary' || bulletAt(before, issue.location) !== undefined) &&
-      json(bulletAt(before, issue.location) ?? null) === json(bulletAt(after, issue.location) ?? null)))
+function matchMessage(match: RunMatch): string {
+  if (match.rate >= match.target) return 'ATS match reached ' + match.rate + '%.'
+  if (match.rate >= match.best) {
+    return 'Best achievable with your choices is ' + match.best + '%.' +
+      (match.gaps.length ? ' The remaining job keywords are ' + match.gaps.map(({ term }) => term).join(', ') + '.' : '')
+  }
+  return 'ATS match reached ' + match.rate + '%. The models found no further suitable gains with the current draft.'
 }
 
 export async function debate(run: Execution, restart = false): Promise<boolean> {
-  const initial = await run.read()
-  const drafting = initial.steps.draft.status !== 'done' || !initial.body
-  if (drafting) await draft(run)
-  await step(run, 'review_rounds', 'Reviewing and revising the draft.')
-  const state = await run.read()
-  const last = state.rounds.at(-1)
-  const start = drafting ? last!.round : restart || last?.endedAt ? (last?.round ?? 0) + 1 : last?.round ?? 1
-  const end = restart ? start + state.options.maxRounds - 1 : Math.max(start, state.options.maxRounds)
-  for (let number = start; number <= end; number += 1) {
+  if (!await planStrategy(run)) return false
+  const settings = await preferences(run, await run.read())
+  let scored: { tex: string; gaps: string; match: RunMatch; compiled: Compiled } | undefined
+  let stalled = 0
+  let approval = restart ? undefined : (await run.read()).rounds.at(-1)?.rewrite
+  await run.update((state) => { state.steps.agreement = { status: 'pending' } })
+  for (;;) {
     await run.wait()
     const open = await run.update((state) => {
-      state.steps.agreement = { status: 'pending' }
-      if (state.rounds.at(-1)?.round !== number) {
-        state.rounds.push({ round: number, draft: state.body, lint: state.lint, startedAt: now() })
-      }
+      const last = state.rounds.at(-1)
+      if (last && !last.endedAt) last.endedAt = now()
+      state.rounds.push({ round: (last?.round ?? 0) + 1, lint: [], startedAt: now() })
     })
-    run.progress('review_rounds', 'Review round ' + number + '.', number - start + 1, end - start + 1)
-    const prior = open.rounds.at(-2)
-    let reviewedBody = open.rounds.at(-1)?.review ? open.rounds.at(-1)?.draft : open.body
-    const review = open.rounds.at(-1)?.review ?? await model<Review>(run, 'reviewer', '04_codex_review',
-      'round' + number + '_review', (state) => {
-        reviewedBody = state.body
-        return reviewVars(run, state, number, prior)
-      })
-    const reviewed = await run.update(async (state) => {
-      const lint = await lintWorkspace(state.body!, run.workspace, state)
-      Object.assign(state.rounds.at(-1)!, { draft: reviewedBody, lint, review })
-      state.lint = lint
-      recordReview(state.issues, review, number)
+    const round = open.rounds.at(-1)!.round
+    const drafting = open.steps.draft.status !== 'done' || !open.body
+    const previous = open.rounds.slice(0, -1).filter((entry) => entry.rewrite).at(-1)?.rewrite
+    const role = drafting || previous?.role === 'reviewer' ? 'drafter' : 'reviewer'
+    const prompt = drafting ? '03_claude_draft' : role === 'reviewer' ? '04_codex_review' : '05_claude_revise'
+    const stepId = drafting ? 'draft' : 'review_rounds'
+    await step(run, stepId, (drafting ? 'Drafting the resume.' : 'Rewrite round ' + round + '.'))
+    run.progress(stepId, 'Rewrite round ' + round + '.', round)
+    const { state: input, options } = await modelState(run, drafting ? 'draft_' + round : 'round' + round + '_' + role)
+    const current = input.body ?? input.baselineBody!
+    run.onLog('Calling ' + role + '.', 'status')
+    const { json: rewrite, adapter } = await run.models.runRole<Rewrite>(role, prompt, {
+      ...await promptVars(run, input, current), ROUND: String(round)
+    }, options)
+    await run.wait()
+    const next = await run.update(async (state) => {
+      const body = withPins(rewrite.body, state, input.body)
+      const lint = await lintWorkspace(body, run.workspace, state)
+      const unchanged = sameBody(current, body)
+      const ratio = textChange(current, body)
+      await run.setBody(state, body, lint)
+      const entry = state.rounds.at(-1)!
+      entry.draft = current
+      entry.lint = lint
+      const preserved = sameBody(rewrite.body, body)
+      entry.rewrite = { ...rewrite, body, adapter, role, unchanged, changeRatio: ratio,
+        verdict: preserved ? rewrite.verdict : 'changes',
+        note: preserved ? rewrite.note : rewrite.note + ' Pinned text or run answers were reapplied.' }
+      entry.endedAt = now()
+      if (drafting) done(state, 'draft')
     })
-    const openMajor = reviewed.issues.some(({ status, severity }) =>
-      (status === 'open' || status === 'rejected_by_claude') && severity !== 'minor')
-    if (approved(review) && !openMajor && (!prior?.revision || prior.revision.verdict === 'approve') &&
-      !serious(reviewed.lint) && json(reviewed.body) === json(reviewedBody)) {
-      await run.wait()
-      await run.update((state) => {
-        state.rounds.at(-1)!.endedAt = now()
-        done(state, 'review_rounds')
-        done(state, 'agreement', 'Both models approved and lint passed.')
-      })
-      return true
+    const turn = next.rounds.at(-1)!.rewrite!
+    const name = modelName(adapter)
+    run.onLog(name + (turn.verdict === 'approve' && turn.unchanged ? ' approved.' : ' rewrote: ' + turn.note), 'status')
+    const tex = renderBody(turn.body)
+    const gapKey = json(next.gapChoices ?? [])
+    if (!scored || scored.tex !== tex || scored.gaps !== gapKey) {
+      const compiled = await build(run, turn.body, next, {})
+      scored = { tex, gaps: gapKey, compiled, match: await matchCompiled(run, next, turn.body, compiled) }
+      const match = scored.match
+      await run.update((state) => { state.match = match })
     }
-    let beforeRevision: ResumeBody | undefined
-    const revision = await model<Revision>(run, 'drafter', '05_claude_revise', 'round' + number + '_revision', async (state) => {
-      beforeRevision = state.body
-      return { ...await reviewVars(run, state, number, prior), REVIEW_JSON: json(review) }
-    })
-    await run.update(async (state) => {
-      const body = withPins(revision.body, state, beforeRevision)
-      await run.setBody(state, body, await lintWorkspace(body, run.workspace, state))
-      const round = state.rounds.at(-1)!
-      round.revision = { ...revision, body }
-      round.endedAt = now()
-      for (const response of revision.responses) {
-        const issue = state.issues.find(({ id }) => id === response.issue_id)
-        if (issue && (issue.status === 'open' || issue.status === 'rejected_by_claude')) {
-          issue.status = response.decision === 'rejected' ? 'rejected_by_claude' : 'open'
-          issue.lastRound = number
+    const match = scored.match
+    await run.wait()
+    const latest = await run.read()
+    if (!latest.body || !sameBody(latest.body, turn.body)) {
+      approval = undefined
+      stalled = 0
+      continue
+    }
+    stalled = turn.changeRatio < 0.02 ? stalled + 1 : 0
+    const agrees = approval?.verdict === 'approve' && turn.verdict === 'approve' && turn.unchanged &&
+      approval.role !== turn.role && sameBody(approval.body, turn.body) && !input.rounds.at(-1)?.directive
+    if (agrees && !serious(next.lint) && (match.rate >= Math.min(match.target, match.best) || stalled >= 3)) {
+      const result = await run.update(async (state) => {
+        if (json(state.gapChoices ?? []) !== gapKey) return
+        done(state, 'review_rounds')
+        if (match.best < match.target && match.gaps.length && state.gapChoices === undefined) {
+          await publishCompile(run, state, scored!.compiled)
+          state.waitingForGaps = true
+          state.status = 'deadlock'
+          state.steps.agreement = { status: 'waiting', message: 'Choose whether to include job keywords absent from your material.' }
+          return
         }
-      }
+        const note = matchMessage(match)
+        state.match = { ...match, note }
+        done(state, 'agreement', 'Both models approved the same body and lint passed. ' + note)
+      })
+      if (result.waitingForGaps) return false
+      if (result.steps.agreement.status === 'done') return true
+    }
+    approval = turn
+    if (settings.debate.pause_on_stall === false || stalled < 3) continue
+    await run.update((state) => {
+      const lintIssues = state.lint.filter(({ severity }) => severity !== 'minor').map(({ where, rule, detail, severity }, index) => ({
+        id: 'lint-' + (index + 1), location: where, problem: rule + ': ' + detail, severity,
+        status: 'open' as const, firstRound: round, lastRound: round
+      }))
+      state.deadlock = { versions: state.rounds.slice(-2).flatMap(({ rewrite }) => rewrite
+        ? [{ label: modelName(rewrite.adapter) + ' (' + rewrite.role + ')', body: rewrite.body, note: rewrite.note }] : []),
+        openIssues: lintIssues }
+      done(state, 'review_rounds')
+      state.steps.agreement = { status: 'waiting', message: 'Three rounds changed almost nothing. Continue, choose a version, or send a directive.' }
+      state.status = 'deadlock'
     })
+    return false
   }
-  await run.wait()
-  await run.update((state) => {
-    const round = state.rounds.at(-1)!
-    const lintIssues = state.lint.filter(({ severity }) => severity !== 'minor').map(({ where, rule, detail, severity }, index) => ({
-      id: 'lint-' + (index + 1), location: where, problem: rule + ': ' + detail, severity,
-      status: 'open' as const, firstRound: round.round, lastRound: round.round
-    }))
-    state.deadlock = { versions: [{ label: 'Reviewed draft', body: round.draft! }, { label: 'Latest revision', body: state.body! }],
-      openIssues: [...state.issues.filter(({ status }) => status === 'open' || status === 'rejected_by_claude'), ...lintIssues] }
-    done(state, 'review_rounds')
-    state.steps.agreement = { status: 'waiting', message: 'Choose a version or send a directive.' }
-    state.status = 'deadlock'
-  })
-  return false
 }
+
+function modelName(adapter: RewriteTurnAdapter): string {
+  return { claude: 'Claude', codex: 'Codex', opencode: 'OpenCode' }[adapter]
+}
+type RewriteTurnAdapter = Awaited<ReturnType<ModelService['runRole']>>['adapter']
 
 async function publishCompile(run: Execution, state: RunState, compiled: Compiled): Promise<void> {
   await write(run, state, 'resume.tex', compiled.tex)
@@ -299,81 +444,177 @@ function assertBuildInputs(expected: RunState, actual: RunState, step: RunStepId
       json(expected.knobs) !== json(actual.knobs)) throw new Error('The resume changed during the rebuild. Run Export again.')
 }
 
-type Fit = Pick<PageFitRound, 'changes' | 'knob_changes'> & { body: ResumeBody }
+type Fit = Pick<PageFitRound, 'changes' | 'knob_changes'> & Rewrite
 
-async function layout(run: Execution, initial: Compiled): Promise<Compiled> {
+const fitStrategies = [
+  'Fix wraps and tighten the layout with small changes.',
+  'Bring content up by using the allowed minimum margins, line spacing and gaps where needed. Combine related bullets.',
+  'Make a stronger cut. Remove the weakest detail and shorten the longest bullets while keeping the strongest engineering evidence.',
+  'Restructure the resume around the most relevant work. Cut the least relevant project or section content if needed.'
+]
+
+function fitChanges(before: ResumeBody, after: ResumeBody, reported: Fit['changes']): Fit['changes'] {
+  const surviving = new Set([...after.experience, ...after.projects, after.education]
+    .flatMap(({ bullets }) => bullets.flatMap(({ facts }) => facts)).concat(after.summary?.facts ?? []))
+  const headlineFields = (body: ResumeBody) => new Map<string, string>([
+    ['education', [body.education.school, body.education.degree_line, body.education.location, body.education.date].join(' | ')],
+    ...body.experience.map(({ org, title, location, dates }, index): [string, string] =>
+      ['experience[' + index + ']', [org, title, location, dates].join(' | ')]),
+    ...body.projects.map(({ name, subtitle, date }, index): [string, string] =>
+      ['projects[' + index + ']', [name, subtitle, date].join(' | ')]),
+    ...body.skills.map(({ label, items }, index): [string, string] => ['skills[' + index + ']', label + ': ' + items]),
+    ...body.awards.map(({ label, text }, index): [string, string] => ['awards[' + index + ']', label + ': ' + text])
+  ])
+  const oldHeadings = headlineFields(before)
+  const newHeadings = headlineFields(after)
+  const changed = (location: string, before = '', after = '', removed_facts: string[] = []): Fit['changes'][number] => ({
+    location, before, after, removed_facts,
+    lines_saved_estimate: reported.find((change) => change.location === location)?.lines_saved_estimate ?? 0
+  })
+  const headings = [...new Set([...oldHeadings.keys(), ...newHeadings.keys()])]
+    .filter((path) => oldHeadings.get(path) !== newHeadings.get(path))
+    .map((path) => changed(path, oldHeadings.get(path), newHeadings.get(path)))
+  const bullets = diffBodies(before, after).filter(({ status }) => status !== 'unchanged')
+    .map(({ path, status, before: old, after: next, facts }) => changed(status === 'moved' ? path + ' (moved)' : path,
+      old, next, (old ? bulletAt(before, path)?.facts ?? facts : []).filter((id) => !surviving.has(id))))
+  return [...headings, ...bullets]
+}
+
+async function layout(run: Execution, initial: Compiled, continueFitting: boolean): Promise<Compiled | undefined> {
   let compiled = initial
-  for (let attempt = 1; attempt <= 3 && !compiled.layout.ok; attempt += 1) {
+  let stalled = 0
+  const settings = await preferences(run, await run.read())
+  const safeFit = async (version: Compiled, state: RunState, body: ResumeBody, knobs: RunState['knobs']) => {
+    if (!settings.exports.make_ats_safe_variant || version.pdf.pageCount !== 1) return version
+    const safe = await build(run, body, state, knobs, true)
+    return safe.pdf.pageCount > 1 ? safe : version
+  }
+  const initialState = await run.read()
+  let strategy = continueFitting ? Math.max(0, fitStrategies.indexOf(initialState.pageFit.at(-1)?.strategy ?? '')) : 0
+  let target = await safeFit(compiled, initialState, initialState.body!, initialState.knobs)
+  if (initialState.acceptedLayoutPages === target.pdf.pageCount && target.pdf.pageCount > 1) return compiled
+  if (initialState.acceptedLayoutPages) await run.update((state) => { delete state.acceptedLayoutPages })
+  let needsApproval = false
+  let reviewedOnePage = false
+  while (!reviewedOnePage || needsApproval || target.pdf.pageCount > 1 || target.layout.orphans.length) {
     await run.wait()
-    const current = await run.read()
-    const number = (current.pageFit.at(-1)?.round ?? 0) + 1
+    const state = await run.read()
+    const original = state.body!
+    const onePage = target.pdf.pageCount === 1
+    const number = (state.pageFit.at(-1)?.round ?? 0) + 1
     const problems = [
-      ...(compiled.layout.pageCount === 1 ? [] : ['Pages: ' + compiled.layout.pageCount + ', overflow lines: ' + compiled.layout.overflowLines]),
-      ...compiled.layout.orphans.map(({ path, words }) => path + ' ends in an orphan line with ' + words + ' word(s).'),
-      ...compiled.layout.freeLinesAtBottom.map(({ page, lines }) => 'Page ' + page + ' has ' + lines + ' free lines at the bottom.')
+      'Pages: ' + target.pdf.pageCount + ', overflow lines: ' + target.layout.overflowLines +
+        (target !== compiled ? ' (ATS safe variant)' : ''),
+      ...target.layout.orphans.map(({ path, words }) => path + ' ends in an orphan line with ' + words + ' word(s).'),
+      ...target.layout.freeLinesAtBottom.map(({ page, lines }) => 'Page ' + page + ' has ' + lines + ' free lines at the bottom.')
     ]
-    run.progress('layout', 'Page fit round ' + number + '.', attempt, 3)
-    const fit = await model<Fit>(run, 'page_fitter', '06_page_fit', 'page_fit_' + number, async (state) => ({
-      ...await promptVars(run, state), DRAFT_BODY_JSON: json(state.body), LAYOUT_PROBLEMS_JSON: json(problems),
-      KNOB_LIMITS_JSON: json((await preferences(run, state)).layout_knobs)
-    }), 'Current layout overrides:\n' + json(current.knobs) + '\nPrevious layout passes:\n' + json(current.pageFit.slice(-2)))
+    const limits = settings.layout_knobs
+    const strategyText = onePage ? 'Review the actual one-page layout and make only changes that improve readability or restore strong evidence.' : fitStrategies[strategy]
+    const appendix = strategyText + '\nCurrent layout overrides:\n' + json(state.knobs) +
+      '\nRendered bullet lines and page density:\n' + json({ bulletLines: target.layout.bulletLines, pages: target.layout.density }) +
+      '\nPrevious layout passes:\n' + json(state.pageFit.slice(-2))
+    const vars = { ROUND: String(number), LAYOUT_PROBLEMS_JSON: json(problems), KNOB_LIMITS_JSON: json(limits) }
+    run.progress('layout', 'Page fit round ' + number + '.', number)
+    const [fitter, verifier] = number % 2 === 1
+      ? ['page_fitter', 'page_fit_verifier'] as const : ['page_fit_verifier', 'page_fitter'] as const
+    const propose = await modelState(run, 'page_fit_' + number, appendix)
+    const first = await run.models.runRole<Fit>(fitter, '06_page_fit',
+      { ...await promptVars(run, propose.state, original), ...vars }, propose.options)
+    const proposal = withPins(first.json.body, await run.read(), original)
+    const proposedKnobs = fitKnobs(state.knobs, first.json.knob_changes, limits)
+    const review = await modelState(run, 'page_fit_' + number + '_verify', appendix +
+      '\nOriginal body:\n' + json(original) + '\nProposed layout overrides:\n' + json(proposedKnobs.knobs) +
+      '\nProposer note:\n' + first.json.note + '\nKeep proposed overrides unless you return an adjustment.')
+    const second = await run.models.runRole<Fit>(verifier, '10_page_fit_verifier', {
+      ...await promptVars(run, review.state, proposal), ...vars, LINT_JSON: json(await lintWorkspace(proposal, run.workspace, state))
+    }, review.options)
+
     const latest = await run.read()
-    const original = latest.body!
-    const removed = new Set(fit.changes.filter(({ location }) => !latest.pinned.includes(location)).flatMap(({ removed_facts }) => removed_facts))
-    const candidate = withPins(preserveUnreportedFacts(original, fit.body, removed), latest)
-    const lint = await lintWorkspace(candidate, run.workspace, latest)
-    const limits = (await preferences(run, latest)).layout_knobs
-    const adjustments = [...fit.knob_changes]
-    if (attempt > 1 && adjustments.length === 0) {
-      const tighten = (knob: string, to: number) => ({ knob, from: '', to: String(to) })
-      if (compiled.layout.pageCount > 1 || attempt === 3) adjustments.push(
-        tighten('line_spacing', limits.line_spacing.min), tighten('bullet_gap_pt', limits.bullet_gap_pt.min),
-        tighten('entry_gap_pt', limits.entry_gap_pt.min), tighten('section_spacing_pt', limits.section_spacing_pt.min))
-      const side = limits.margins_in.min_any
-      const width = (value: number) => attempt === 2 ? (value + side) / 2 : side
-      adjustments.push(tighten('margins_in.left', width(limits.margins_in.left)), tighten('margins_in.right', width(limits.margins_in.right)))
+    assertBuildInputs(state, latest, 'layout')
+    const body = withPins(second.json.body, latest, original)
+    const lint = await lintWorkspace(body, run.workspace, latest)
+    const { knobs, applied } = fitKnobs(state.knobs, [...first.json.knob_changes, ...second.json.knob_changes], limits)
+    const record: PageFitRound = {
+      round: number, problems, strategy: strategyText, kind: onePage ? 'readability' : 'fit', changes: fitChanges(original, body, second.json.changes),
+      knob_changes: applied, attempts: [
+        { label: modelName(first.adapter), note: first.json.note, verdict: first.json.verdict,
+          changes: fitChanges(original, proposal, first.json.changes), knob_changes: proposedKnobs.applied },
+        { label: modelName(second.adapter), note: second.json.note, verdict: second.json.verdict,
+          changes: fitChanges(proposal, body, second.json.changes),
+          knob_changes: fitKnobs(proposedKnobs.knobs, second.json.knob_changes, limits).applied }
+      ]
     }
-    const { knobs, applied } = fitKnobs(latest.knobs, adjustments, limits)
-    const surviving = new Set([...candidate.experience, ...candidate.projects, candidate.education]
-      .flatMap(({ bullets }) => bullets.flatMap(({ facts }) => facts)).concat(candidate.summary?.facts ?? []))
-    const changes = diffBodies(original, candidate).filter(({ status }) => status !== 'unchanged' && status !== 'moved')
-      .map(({ path, before, after, facts }) => ({ location: path, before: before ?? '', after: after ?? '',
-        lines_saved_estimate: fit.changes.find((change) => change.location === path && change.before === before)?.lines_saved_estimate ?? 0,
-        removed_facts: (before ? bulletAt(original, path)?.facts ?? facts : []).filter((id) => !surviving.has(id)) }))
-    const record: PageFitRound = { round: number, problems, changes, knob_changes: applied }
-    await run.update((state) => { state.pageFit.push(record) })
-    const verifier = await model<Review>(run, 'page_fit_verifier', '04_codex_review', 'page_fit_' + number + '_verify',
-      (state) => reviewVars(run, state, state.rounds.length + 1, undefined, candidate, lint),
-      'Verify this page fit pass for truthfulness, preserved qualifiers, and the smallest necessary changes. ' +
-      'The agreed body before fitting was:\n' + json(latest.body) + '\nProposed adjustments:\n' + json(record))
-    await run.update((state) => { state.pageFit.at(-1)!.verifier = verifier })
-    if (!fitApproved(verifier, latest, original, candidate) || serious(lint)) continue
-    const fitting = await run.read()
-    assertBuildInputs(latest, fitting, 'layout')
-    const accepted = withPins(candidate, fitting, original)
-    const acceptedLint = await lintWorkspace(accepted, run.workspace, fitting)
-    if (serious(acceptedLint) || json(accepted) !== json(candidate)) continue
-    const result = await build(run, accepted, latest, knobs)
+    let accepted: { compiled: Compiled; target: Compiled; match: RunMatch } | undefined
+    const oldTarget = target
+    const agrees = first.json.verdict === 'approve' && second.json.verdict === 'approve' &&
+      sameBody(first.json.body, proposal) && sameBody(second.json.body, body) &&
+      sameBody(proposal, body) && isDeepStrictEqual(proposedKnobs.knobs, knobs)
+    if (!serious(lint)) {
+      const result = sameBody(body, original) && isDeepStrictEqual(knobs, state.knobs) ? compiled :
+        await build(run, body, latest, knobs)
+      const candidate = result === compiled ? target : await safeFit(result, latest, body, knobs)
+      record.pagesAfter = candidate.pdf.pageCount
+      record.match = result === compiled && latest.match ? latest.match :
+        await matchCompiled(run, { ...latest, knobs }, body, result)
+      const noWorse = candidate.pdf.pageCount <= target.pdf.pageCount
+      const cheaperWrap = candidate.layout.orphans.length < target.layout.orphans.length
+      const preservesProof = !latest.match || record.match.rate >= Math.min(latest.match.rate, latest.match.target)
+      if (noWorse && (!onePage || (preservesProof && (cheaperWrap ||
+          candidate.layout.orphans.length === target.layout.orphans.length && (agrees || !reviewedOnePage))))) {
+        accepted = { compiled: result, target: candidate, match: record.match }
+      }
+    }
+    await run.wait()
     await run.update(async (state) => {
       assertBuildInputs(latest, state, 'layout')
-      // Keep pins added during LaTeX compilation intact.
-      if (json(withPins(accepted, state, original)) !== json(accepted)) return
-      const layoutStep = state.steps.layout
-      if (json(state.knobs) !== json(knobs)) invalidateRunOutputs(state)
-      await run.setBody(state, accepted, acceptedLint)
-      state.knobs = knobs
-      state.pageFit.at(-1)!.pagesAfter = result.pdf.pageCount
-      await publishCompile(run, state, result)
-      done(state, 'compile', 'Compiled to ' + result.pdf.pageCount + (result.pdf.pageCount === 1 ? ' page.' : ' pages.'))
-      state.steps.layout = layoutStep
-      compiled = result
+      // A newly pinned bullet can invalidate an in-flight candidate.
+      const canApply = accepted && sameBody(withPins(body, state, original), body)
+      if (canApply && accepted) {
+        const layoutStep = state.steps.layout
+        if (json(state.knobs) !== json(knobs)) invalidateRunOutputs(state)
+        await run.setBody(state, body, lint)
+        state.knobs = knobs
+        state.match = accepted.match
+        await publishCompile(run, state, accepted.compiled)
+        done(state, 'compile', 'Compiled to ' + accepted.compiled.pdf.pageCount + ' page(s).')
+        state.steps.layout = layoutStep
+        compiled = accepted.compiled
+        target = accepted.target
+      } else {
+        accepted = undefined
+      }
+      record.stalled = target.pdf.pageCount === oldTarget.pdf.pageCount &&
+        (!accepted || renderBody(original) === renderBody(body))
+      state.pageFit.push(record)
     })
+    if (onePage) reviewedOnePage = true
+    const match = accepted?.match ?? latest.match
+    const roomToImprove = !!match && match.rate < Math.min(match.best, match.target)
+    if (onePage && target.pdf.pageCount === 1 && accepted && agrees && !roomToImprove) return compiled
+    stalled = record.stalled ? stalled + 1 : 0
+    if (target.pdf.pageCount === 1 && (roomToImprove || !onePage || (accepted && (!record.stalled || applied.length)))) {
+      needsApproval = true
+    }
+    if (stalled < 3) continue
+    if (target.pdf.pageCount === 1) return compiled
+    if (strategy < fitStrategies.length - 1) {
+      strategy += 1
+      stalled = 0
+      run.onLog('Page fit stalled. ' + fitStrategies[strategy], 'status')
+      continue
+    }
+    await run.update((state) => {
+      state.layoutPause = { pages: target.pdf.pageCount }
+      state.steps.layout = { status: 'waiting', message: 'Page fit stalled after three strategy switches.', endedAt: now() }
+      state.status = 'deadlock'
+    })
+    return undefined
   }
-  if (!compiled.layout.ok) throw new Error('The resume still exceeds the layout limits after 3 page fit rounds. Edit the flagged bullets and rerun layout.')
   return compiled
 }
 
-export async function finishResume(run: Execution, from: 'compile' | 'layout' | 'final_ats' | 'export' = 'compile'): Promise<void> {
+export async function finishResume(run: Execution, from: 'compile' | 'layout' | 'final_ats' | 'export' = 'compile',
+  continueFitting = false): Promise<void> {
   let state = await run.read()
   if (!state.body || !state.baselineBody) throw new Error('A draft and baseline resume are required.')
   let pdf: Compiled['pdf'] | undefined
@@ -386,19 +627,25 @@ export async function finishResume(run: Execution, from: 'compile' | 'layout' | 
     const lint = await lintWorkspace(current.body!, run.workspace, current)
     if (serious(lint)) throw new Error('Fix blocking and major lint violations before compiling the tailored resume.')
     const compiled = await build(run, current.body!, current)
+    const match = await matchCompiled(run, current, current.body!, compiled)
     await run.update(async (state) => {
       assertBuildInputs(current, state, stepId)
+      state.match = match
       await publishCompile(run, state, compiled)
       done(state, 'compile', 'Compiled to ' + compiled.pdf.pageCount + (compiled.pdf.pageCount === 1 ? ' page.' : ' pages.'))
       state.steps.layout = { status: 'running', message: 'Checking page count and orphan lines.', startedAt: now() }
     })
     run.progress('layout', 'Checking page count and orphan lines.')
-    pdf = (await layout(run, compiled)).pdf
+    const fitted = await layout(run, compiled, continueFitting)
+    if (!fitted) return
+    pdf = fitted.pdf
     state = await run.update((state) => {
       if (state.steps.compile.status !== 'done' || state.steps.layout.status !== 'running') {
         throw new Error('The resume changed during the rebuild. Run Export again.')
       }
-      done(state, 'layout')
+      const warnings = (state.layout?.orphans.length ?? 0) + (state.layout?.freeLinesAtBottom.filter(({ lines }) => lines > 0).length ?? 0)
+      done(state, 'layout', state.acceptedLayoutPages ? 'Page count accepted by you.' :
+        warnings ? 'One page with layout warnings.' : 'Fits on one page.')
     })
   }
   if (needsLayout || from !== 'export' || state.steps.final_ats.status !== 'done' || !state.finalAts) {
@@ -409,21 +656,24 @@ export async function finishResume(run: Execution, from: 'compile' | 'layout' | 
     }
     pdf ??= await extractPdf(join(run.cwd, 'resume.pdf'))
     const layout = checkLayout(pdf, state.body!)
-    if (!layout.ok) throw new Error('The current PDF does not pass the layout check. Rerun layout before exporting.')
+    if (!layout.ok && !state.acceptedLayoutPages) throw new Error('Run layout before exporting this PDF.')
     const report = await score(run, state.body!, pdf, layout, 'final_ats')
+    if (state.match) report.employer_views.match_rate_percent = state.match.rate
+    if (state.gapChoices?.length) report.addedAtRequest = state.gapChoices
     const scored = state
     await run.update(async (state) => {
       assertBuildInputs(scored, state, 'final_ats')
       await write(run, state, 'final_ats.json', report)
       if (state.baselineAts) await write(run, state, 'ats_comparison.json', compareReports(state.baselineAts, report))
       state.finalAts = report
+      if (state.match) state.match.note = matchMessage(state.match)
       state.scoreAfter = report.blocked ? 'Blocked' : report.score
       done(state, 'final_ats')
     })
   }
   await step(run, 'export', 'Writing the export files.')
   state = await run.read()
-  if (!state.layout?.ok || !state.finalAts) throw new Error('Check the layout and score the resume before exporting.')
+  if ((!state.layout?.ok && !state.acceptedLayoutPages) || !state.finalAts) throw new Error('Check the layout and score the resume before exporting.')
   const settings = await preferences(run, state)
   const safe = settings.exports.make_ats_safe_variant ? await build(run, state.body!, state, state.knobs, true) : undefined
   const exporting = state
@@ -431,11 +681,15 @@ export async function finishResume(run: Execution, from: 'compile' | 'layout' | 
   await run.update(async (state) => {
     assertBuildInputs(exporting, state, 'export')
     if (safe) {
-      if (safe.pdf.pageCount !== 1) throw new Error('The ATS safe resume did not compile to one page.')
       await write(run, state, 'resume_ats_safe.pdf', await readFile(safe.pdfPath))
     }
     await write(run, state, 'transcript.md', transcript(state))
-    await write(run, state, 'diff.json', diffBodies(state.baselineBody!, state.body!))
+    const changes = diffBodies(state.baselineBody!, state.body!)
+    const override = state.graduationOverride
+    await write(run, state, 'diff.json', override ? [{
+      path: 'education.date', status: 'edited', before: override.profile, after: override.value,
+      facts: [], graduationOverride: override
+    }, ...changes] : changes)
     done(state, 'export')
     state.status = 'completed'
   })

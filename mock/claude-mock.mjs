@@ -9,7 +9,7 @@ import {
   detectPromptType,
   detectRound,
   selectFixture,
-  loadFixture,
+  responseFixture,
   scenarioFromEnv,
   shouldFail,
   mockSessionId,
@@ -73,7 +73,7 @@ if (!fixtureName) {
 const delay = Number(env.RT_MOCK_DELAY_MS ?? 300);
 if (delay > 0) await sleep(delay);
 
-const fixture = loadFixture(fixtureName);
+const fixture = responseFixture(fixtureName, promptType, round, scenario, promptText);
 const resultStr = JSON.stringify(fixture);
 const response = {
   type: "result",

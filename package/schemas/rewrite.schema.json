@@ -1,0 +1,243 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "summary": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "facts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "text",
+            "facts"
+          ]
+        },
+        "education": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "school": {
+              "type": "string"
+            },
+            "location": {
+              "type": "string"
+            },
+            "degree_line": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string"
+            },
+            "bullets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  },
+                  "facts": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "text",
+                  "facts"
+                ]
+              }
+            }
+          },
+          "required": [
+            "school",
+            "location",
+            "degree_line",
+            "date",
+            "bullets"
+          ]
+        },
+        "experience": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "org": {
+                "type": "string"
+              },
+              "location": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "dates": {
+                "type": "string"
+              },
+              "bullets": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "facts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "facts"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "org",
+              "location",
+              "title",
+              "dates",
+              "bullets"
+            ]
+          }
+        },
+        "projects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "subtitle": {
+                "type": "string"
+              },
+              "bullets": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "facts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "facts"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "name",
+              "date",
+              "subtitle",
+              "bullets"
+            ]
+          }
+        },
+        "awards": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "text"
+            ]
+          }
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "items": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "items"
+            ]
+          }
+        },
+        "notes": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "summary",
+        "education",
+        "experience",
+        "projects",
+        "awards",
+        "skills",
+        "notes"
+      ]
+    },
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "approve",
+        "changes"
+      ]
+    },
+    "note": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "body",
+    "verdict",
+    "note"
+  ]
+}

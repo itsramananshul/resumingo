@@ -81,7 +81,7 @@ export class WorkspaceGit {
         await this.git(['config', '--local', 'core.autocrlf', 'false'])
       }
       const head = await this.call(['rev-parse', '--verify', 'HEAD'])
-      if (head.code !== 0) await this.commitPaths('Initialize Resume Tailor workspace', initialPaths)
+      if (head.code !== 0) await this.commitPaths('Initialize Resumingo workspace', initialPaths)
     })
   }
 

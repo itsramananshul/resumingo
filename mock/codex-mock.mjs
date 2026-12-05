@@ -11,7 +11,7 @@ import {
   detectPromptType,
   detectRound,
   selectFixture,
-  loadFixture,
+  responseFixture,
   scenarioFromEnv,
   shouldFail,
 } from "./lib.mjs";
@@ -109,7 +109,7 @@ for (const s of steps) {
   if (stepDelay > 0) await sleep(stepDelay);
 }
 
-const fixture = loadFixture(fixtureName);
+const fixture = responseFixture(fixtureName, promptType, round, scenario, promptText);
 const json = JSON.stringify(fixture, null, 2);
 
 if (outFile) {

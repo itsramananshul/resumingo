@@ -2,13 +2,14 @@ import { useIpcQuery, useInvoke, errorMessage } from '../../lib/api'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   Archive, ArchiveRestore, BadgeCheck, BookOpen, GraduationCap, Library, Link2,
-  Pencil, Plus, Search, ShieldOff, UserRound
+  Pencil, Plus, Search, UserRound
 } from 'lucide-react'
 import type { ProfileData } from '../../../shared/ipc'
 import type { Fact } from '../../../shared/types'
 import { Badge, Button, Card, CardSection, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, Input, Label, Skeleton, Spinner, Textarea } from '../../components/ui'
 import { cn } from '../../lib/cn'
 import { routeWithQuery, type Route } from '../../lib/router'
+import { SettingField, type SaveSetting } from '../settings/SettingField'
 
 const SOURCE_LABEL = {
   resume: 'Resume', brain_dump: 'Note', chat: 'Chat', seed: 'Seed', manual: 'Manual'
@@ -43,18 +44,27 @@ export default function ProfileScreen() {
     return facts.filter((fact) => fact.text.toLowerCase().includes(needle) || fact.section.toLowerCase().includes(needle))
   }, [profile, query])
 
-  const mutate = async (target: string, after: string | null, summary: string): Promise<void> => {
+  const mutate = async (target: string, after: string | null, summary: string, restore?: string): Promise<boolean> => {
     setBusy(target)
     setNotice('')
     try {
-      const result = await invoke('edit:manual', { target, after, summary })
+      const result = restore ? await invoke('profile:restoreFact', { id: restore }) :
+        await invoke('edit:manual', { target, after, summary })
       if (!result.applied.length) throw new Error(result.rejectedAsInvalid.flatMap(({ reasons }) => reasons).join(' ') || 'The change could not be saved.')
       refetch()
+      return true
     } catch (cause) {
       setNotice(errorMessage(cause))
+      return false
     } finally {
       setBusy('')
     }
+  }
+
+  const saveIdentity: SaveSetting = async (target, after, summary) => {
+    const result = await invoke('edit:manual', { target, after, summary })
+    if (!result.applied.length) throw new Error(result.rejectedAsInvalid.flatMap(({ reasons }) => reasons).join(' ') || 'The change could not be saved.')
+    refetch()
   }
 
   if (loading && !profile) return <div className="mx-auto max-w-[980px] space-y-4 px-8 py-8">{[0, 1, 2].map((index) => <Skeleton key={index} className="h-24" />)}</div>
@@ -75,17 +85,16 @@ export default function ProfileScreen() {
         <div role="alert" className="mt-4 rounded-md border border-bad/25 bg-bad/5 px-3 py-2 text-sm text-bad">{notice}</div>
       )}
 
-      <IdentityCard profile={profile} />
+      <IdentityCard profile={profile} save={saveIdentity} />
 
       {/* Skills board */}
       <section className="mt-6">
         <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">
           <BadgeCheck size={15} className="text-accent" aria-hidden="true" /> Skills
         </h2>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <SkillColumn title="Verified" list="verified" skills={profile.skills.verified.map((entry) => entry.skill)} onMove={mutate} />
           <SkillColumn title="Comfortable" list="comfortable" skills={profile.skills.comfortable.map((entry) => entry.skill)} onMove={mutate} />
-          <SkillColumn title="Never claim" list="never_claim" skills={profile.skills.never_claim} onMove={mutate} danger />
         </div>
       </section>
 
@@ -165,8 +174,9 @@ export default function ProfileScreen() {
                     {facts.map((fact) => (
                       <FactRow key={fact.id} fact={fact}
                         busy={busy === 'fact:' + fact.id}
-                        onEdit={(text) => void mutate('fact:' + fact.id, text, 'Edit fact ' + fact.id)}
-                        onArchive={() => void mutate('fact:' + fact.id, null, 'Archive fact ' + fact.id)} />
+                        onEdit={(text) => mutate('fact:' + fact.id, text, 'Edit fact ' + fact.id)}
+                        onArchive={() => void mutate('fact:' + fact.id, null, 'Archive fact ' + fact.id,
+                          fact.status === 'archived' ? fact.id : undefined)} />
                     ))}
                   </ul>
                 </Card>
@@ -257,8 +267,22 @@ function AddFactDialog({ initialSection, close, onSaved, returnFocus }: {
   </Dialog>
 }
 
-function IdentityCard({ profile }: { profile: ProfileData }) {
+function IdentityCard({ profile, save }: { profile: ProfileData; save: SaveSetting }) {
   const identity = profile.identity
+  const [editing, setEditing] = useState(false)
+  const fields: [string, string, string | undefined][] = [
+    ['Name', 'name', identity.name],
+    ['School', 'education.school', identity.education.school],
+    ['Degree', 'education.degree', identity.education.degree],
+    ['GPA', 'education.gpa', identity.education.gpa],
+    ['Graduation', 'education.graduation', identity.education.graduation],
+    ['Email', 'contact.email', identity.contact?.email],
+    ['Phone', 'contact.phone', identity.contact?.phone],
+    ...identity.roles.flatMap(({ org, title, dates }, index): [string, string, string][] => [
+      [org + ' title', 'roles[' + index + '].title', title],
+      [org + ' dates', 'roles[' + index + '].dates', dates]
+    ])
+  ]
   return (
     <Card className="mt-5">
       <CardSection>
@@ -278,8 +302,14 @@ function IdentityCard({ profile }: { profile: ProfileData }) {
               {identity.contact.phone && <p>{identity.contact.phone}</p>}
             </div>
           )}
+          <Button className="ml-auto" variant="outline" size="sm" aria-expanded={editing}
+            onClick={() => setEditing((value) => !value)}>{editing ? 'Close identity editor' : 'Edit identity'}</Button>
         </div>
       </CardSection>
+      {editing && <CardSection className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {fields.map(([label, field, value]) => <SettingField key={field} label={label} target={'identity.' + field}
+          value={value ?? ''} save={save} serialize={String} />)}
+      </CardSection>}
       {identity.roles.length > 0 && (
         <CardSection>
           <p className="mb-2 text-xs font-medium text-muted">Roles</p>
@@ -299,7 +329,7 @@ function IdentityCard({ profile }: { profile: ProfileData }) {
 }
 
 function FactRow({ fact, busy, onEdit, onArchive }: {
-  fact: Fact; busy: boolean; onEdit: (text: string) => void; onArchive: () => void
+  fact: Fact; busy: boolean; onEdit: (text: string) => Promise<boolean>; onArchive: () => void
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(fact.text)
@@ -333,16 +363,21 @@ function FactRow({ fact, busy, onEdit, onArchive }: {
           {editing ? (
             <>
               <button type="button" disabled={busy}
-                onClick={() => { if (draft.trim() && draft.trim() !== fact.text) onEdit(draft.trim()); setEditing(false) }}
+                onClick={() => {
+                  const text = draft.trim()
+                  if (text === fact.text) setEditing(false)
+                  else if (text) void onEdit(text).then((saved) => { if (saved) setEditing(false) })
+                }}
                 className="inline-flex min-h-7 items-center gap-1 rounded-md bg-accent px-2 text-xs font-medium text-canvas hover:bg-accent/90 disabled:opacity-50">
                 {busy ? <Spinner /> : 'Save'}
               </button>
-              <button type="button" onClick={() => setEditing(false)} className="rounded-md px-2 py-1 text-xs text-muted hover:text-foreground">Cancel</button>
+              <button type="button" disabled={busy} onClick={() => setEditing(false)} className="rounded-md px-2 py-1 text-xs text-muted hover:text-foreground">Cancel</button>
             </>
           ) : (
             <>
-              <button type="button" onClick={() => { setDraft(fact.text); setEditing(true) }} aria-label={'Edit fact ' + fact.id}
-                className="grid size-7 place-items-center rounded-md text-muted hover:bg-subtle hover:text-foreground">
+              <button type="button" disabled={archived} title={archived ? 'Restore this fact before editing it.' : undefined}
+                onClick={() => { setDraft(fact.text); setEditing(true) }} aria-label={'Edit fact ' + fact.id}
+                className="grid size-7 place-items-center rounded-md text-muted hover:bg-subtle hover:text-foreground disabled:opacity-50">
                 <Pencil size={14} aria-hidden="true" />
               </button>
               <button type="button" disabled={busy} onClick={onArchive} aria-label={archived ? 'Restore fact ' + fact.id : 'Archive fact ' + fact.id}
@@ -357,10 +392,9 @@ function FactRow({ fact, busy, onEdit, onArchive }: {
   )
 }
 
-function SkillColumn({ title, list, skills, onMove, danger }: {
-  title: string; list: 'verified' | 'comfortable' | 'never_claim'; skills: string[]
+function SkillColumn({ title, list, skills, onMove }: {
+  title: string; list: 'verified' | 'comfortable'; skills: string[]
   onMove: (target: string, after: string | null, summary: string) => void
-  danger?: boolean
 }) {
   const [over, setOver] = useState(false)
   return (
@@ -376,9 +410,7 @@ function SkillColumn({ title, list, skills, onMove, danger }: {
       className={cn(over && 'ring-2 ring-accent/50')}
     >
       <div className="flex items-center justify-between border-b border-border/70 px-3 py-2">
-        <span className={cn('flex items-center gap-1.5 text-xs font-semibold', danger ? 'text-bad' : 'text-foreground')}>
-          {danger && <ShieldOff size={13} aria-hidden="true" />} {title}
-        </span>
+        <span className="text-xs font-semibold text-foreground">{title}</span>
         <span className="text-[11px] tabular-nums text-muted">{skills.length}</span>
       </div>
       <div className="flex min-h-16 flex-wrap gap-1.5 p-2">
@@ -386,8 +418,7 @@ function SkillColumn({ title, list, skills, onMove, danger }: {
           skills.map((skill) => (
             <span key={skill} draggable
               onDragStart={(event) => event.dataTransfer.setData('text/skill', skill)}
-              className={cn('cursor-grab rounded-md border border-border px-2 py-1 text-xs',
-                danger ? 'bg-bad/5 text-bad/90' : 'bg-subtle text-foreground/90')}>
+              className="cursor-grab rounded-md border border-border bg-subtle px-2 py-1 text-xs text-foreground/90">
               {skill}
             </span>
           ))}

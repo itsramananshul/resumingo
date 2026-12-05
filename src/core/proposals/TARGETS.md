@@ -8,7 +8,7 @@ Use exact plain text for text fields. Use compact JSON text (the output of JSON.
 | update_fact, archive_fact | fact:<ID>. Before is the current active fact text. Update after equals fact.text. Archive after is null. |
 | update_identity | identity.name, identity.education.school, identity.education.degree, identity.education.gpa, identity.education.graduation, identity.contact.email, or identity.contact.phone. Use plain text. |
 | update_identity (role) | identity.roles[org=<Org>].title or .dates. An array index also works. Use an index if there are several roles at one organization. For a new role use identity.roles with null before and after containing JSON {org,title,dates}. |
-| add_skill, remove_skill | skills.verified, skills.comfortable, skills.never_claim, skills.soft. Add with null before and a skill name or JSON entry as after. Remove with the existing name as before and null after. |
+| add_skill, remove_skill | skills.verified, skills.comfortable, skills.soft. Add with null before and a skill name or JSON entry as after. Remove with the existing name as before and null after. |
 | move_skill | skill:<name>. Before and after are the source and destination list names. |
 | update_rule | rules.<json key> with compact JSON values. For markdown use rules.md and set before to a unique exact excerpt, or to null to append a line. |
 | update_style_rule, update_ats_rules | style_rules.md, ats_rules.md. Same excerpt or append semantics. The aliases style_rules and ats_rules are accepted. |
@@ -20,5 +20,6 @@ Use exact plain text for text fields. Use compact JSON text (the output of JSON.
 | set_base_resume | resume:<id>. Before is the current base resume ID, ID@versionId, or null. After is the selected ID, optionally followed by @<versionId> to approve a particular upload. A version in before also checks for a newer approved version of the same resume. |
 | start_run | run:new with null before and after containing JSON {jobDescription, applyUrl?}. |
 | rerun_step | run.<runId>.step:<step> with null before and the step name as after. Steps are extract, baseline_ats, draft, review, agreement, compile, layout, final_ats, export. |
+| answer_gaps | run.<runId> with null before and a JSON array of selected gap terms after. Use [] to leave all missing terms out. |
 
 An intent-only approval is recorded in proposal history and returned to the app. Git commits contain the workspace files changed by the approval. Undo applies to Git commits.

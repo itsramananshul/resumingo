@@ -6,10 +6,10 @@ import { homedir } from 'node:os'
 import { basename, dirname, extname, join, resolve } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { WebSocket, WebSocketServer, type RawData } from 'ws'
-import { prepareWorkspace } from '../core/paths'
 import { createHandlers } from '../main/handlers'
 import { isInside, localDocument } from '../main/handlers/files'
-import { createServices } from '../main/services'
+import { legalAcceptanceRequired, loadLegal } from '../main/handlers/legal'
+import { deferServices } from '../main/services'
 import type { AppEvent, IpcChannel, IpcContract } from '../shared/ipc'
 import { openOnHost } from './open'
 import { requestIdBytes, socketPath, speechHeaderBytes, uploadPath, type ClientMessage, type ServerMessage } from './protocol'
@@ -91,7 +91,7 @@ export async function startWebServer(options: WebServerOptions) {
   const index = (await readFile(join(renderer, 'index.html'), 'utf8'))
     .replace(/<meta\b[^>]*\bid="resumingo-electron-csp"[^>]*>/i, '')
   const userData = options.userData ?? join(homedir(), '.resumingo')
-  const { directory, config } = await prepareWorkspace(userData, { workspace: options.workspace })
+  const legal = await loadLegal(userData, appRoot)
   const token = randomBytes(32).toString('base64url')
   const tokenBytes = Buffer.from(token)
   const authorized = (value: string | null | undefined): boolean => {
@@ -104,20 +104,22 @@ export async function startWebServer(options: WebServerOptions) {
     for (const socket of subscribers) send(socket, { type: 'event', event })
   }
   const resources = join(appRoot, 'resources')
-  const services = await createServices(directory, {
+  const workspace = deferServices({
     packageDir: join(appRoot, 'package'), mockDir: join(appRoot, 'mock'), userData, mock: options.mock,
     bundledWhisper: process.platform === 'win32' ? join(resources, 'whisper', 'cpu', 'whisper-cli.exe') : undefined,
     testAudio: join(resources, 'test-audio', 'update_gpa.wav')
-  }, config, emit)
+  }, emit, options.workspace)
+  const { services } = workspace
+  if (legal.isAccepted()) await workspace.open()
   const handlers = createHandlers(services, {
     'dialog:openFile': ({ directory, title }) => {
       if (!directory) return null
       const workspace = services.current.workspace.directory
       return title === 'Choose export folder' ? join(workspace, 'exports') : dirname(workspace)
     },
-    'dialog:saveFile': ({ defaultPath }) => join(dirname(services.current.workspace.directory), basename(defaultPath || 'ResumeTailor.zip')),
+    'dialog:saveFile': ({ defaultPath }) => join(dirname(services.current.workspace.directory), basename(defaultPath || 'Resumingo.zip')),
     'shell:openPath': async ({ path }) => openOnHost(await localDocument(path))
-  }, appRoot)
+  }, appRoot, legal, { openWorkspace: workspace.open })
   const uploads = new Uploads()
   const pending = new Set<Promise<unknown>>()
   let closing: Promise<void> | undefined
@@ -145,12 +147,17 @@ export async function startWebServer(options: WebServerOptions) {
       function invoke<C extends IpcChannel>(name: C): ReturnType<(typeof handlers)[C]> {
         return handlers[name](request as IpcContract[C]['request']) as ReturnType<(typeof handlers)[C]>
       }
-      const workspace = services.current.workspace.directory
-      const result = channel === 'resumes:upload'
-        ? await uploads.use((request as IpcContract['resumes:upload']['request']).filePath, workspace, () => invoke(channel))
-        : channel === 'workspace:importZip'
-          ? await uploads.use((request as IpcContract['workspace:importZip']['request']).source, workspace, () => invoke(channel))
-          : await invoke(channel)
+      let result
+      if (channel === 'resumes:upload' || channel === 'workspace:importZip') {
+        // Upload-backed invocations touch the filesystem before calling their shared handler.
+        if (!legal.isAccepted()) throw new Error(legalAcceptanceRequired)
+        await workspace.open()
+        const path = channel === 'resumes:upload' ? (request as IpcContract['resumes:upload']['request']).filePath
+          : (request as IpcContract['workspace:importZip']['request']).source
+        result = await uploads.use(path, services.current.workspace.directory, () => invoke(channel))
+      } else {
+        result = await invoke(channel)
+      }
       if (result instanceof Uint8Array) {
         const header = Buffer.alloc(requestIdBytes)
         header.writeUInt32BE(id)
@@ -195,6 +202,8 @@ export async function startWebServer(options: WebServerOptions) {
         }
         if (url.pathname !== uploadPath) return json(response, 404, { error: 'Endpoint not found.' })
         if (request.method !== 'POST') return json(response, 405, { error: 'Method not allowed.' })
+        if (!legal.isAccepted()) return json(response, 403, { error: legalAcceptanceRequired })
+        await workspace.open()
         const path = await uploads.save(request, services.current.workspace.directory, url.searchParams.get('name'))
         return json(response, 201, { path })
       }
@@ -238,15 +247,15 @@ export async function startWebServer(options: WebServerOptions) {
     url: origin + '/?token=' + token,
     close(): Promise<void> {
       closing ??= (async () => {
-        services.current.lifetime.abort()
+        workspace.current?.lifetime.abort()
         for (const socket of sockets.clients) socket.terminate()
         sockets.close()
         const stopped = new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))
         server.closeAllConnections()
-        await services.current.runs.quiesce()
+        await workspace.current?.runs.quiesce()
         await Promise.allSettled(pending)
-        services.current.lifetime.abort()
-        await services.current.runs.quiesce()
+        workspace.current?.lifetime.abort()
+        await workspace.current?.runs.quiesce()
         await uploads.close()
         await stopped
       })()

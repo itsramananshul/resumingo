@@ -1,3 +1,5 @@
+import { scoreJobMatch } from '../src/core/ats/match'
+import { parseMonthYear } from '../src/core/ats/window'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
@@ -12,6 +14,7 @@ import {
   compareReports,
   expandKeyword,
   graduationMeets,
+  graduationWindowSuggestion,
   matchJobTitle,
   matchesPhrase,
   matchesWord,
@@ -66,7 +69,7 @@ describe('keyword classification', () => {
     skills = (await loadSeed(packageDir)).skills
   })
 
-  it('marks a never claim skill as gap even when it is not in the text', () => {
+  it('marks a skill missing from the resume and inventory as a gap', () => {
     const result = classifyKeyword(
       { term: 'C#', aliases: ['C Sharp'], importance: 'required', frequency: 3 },
       'We built REST APIs in Python.', [{ name: 'Technical Skills', text: 'Python, REST' }], skills
@@ -114,6 +117,13 @@ describe('graduation window parser', () => {
     expect(graduationMeets({ year: 2028, month: 5 }, window)).toBe(true)
     expect(graduationMeets({ year: 2027, month: 12 }, window)).toBe(true)
     expect(graduationMeets({ year: 2027, month: 11 }, window)).toBe(false)
+  })
+
+  it('suggests the latest month and preserves the profile format', () => {
+    expect(graduationWindowSuggestion('Expected May 2029', 'Between December 2027 and May 2028')).toBe('Expected May 2028')
+    expect(graduationWindowSuggestion('Expected JUN., 2029', 'Class of 2028')).toBe('Expected DEC., 2028')
+    expect(graduationWindowSuggestion('Expected May 2029', 'Expected graduation of April 2028')).toBe('Expected April 2028')
+    expect(graduationWindowSuggestion('Expected May 2029', 'Between June 2029 and May 2029')).toBeNull()
   })
 })
 
@@ -173,14 +183,14 @@ describe('acceptance 10: deterministic core on the TQL posting', () => {
 
   const input = () => ({ pdf, body, job, identity, skills, settings, checks, lintResult })
 
-  it('ignores minor lint but gives explicit blocking reasons for orphans, major lint and knob ranges', () => {
+  it('warns about orphan lines and gives blocking reasons for major lint and knob ranges', () => {
     const format = (overrides: Partial<Parameters<typeof scoreResume>[0]> = {}) =>
       scoreResume({ ...input(), ...overrides }).checks.find(({ id }) => id === 'format_readability')!
     expect(format().status).toBe('good')
     const path = 'experience[0].bullets[1]'
     const orphans = [{ path, page: 1, line: 'last word', words: 2 }]
     const orphan = format({ layout: { ok: false, pageCount: 1, overflowLines: 0, orphans, freeLinesAtBottom: [] } })
-    expect(orphan.status).toBe('blocked')
+    expect(orphan.status).toBe('good')
     expect(orphan.reason).toContain(path)
     expect(orphan.reason).toContain('last word')
     expect(format({ lintResult: [{ severity: 'major', rule: 'banned_phrase', where: path, detail: 'Robust' }] }).reason)
@@ -259,4 +269,40 @@ describe('compareReports', () => {
     const [row] = compareReports(before, after)
     expect(row).toMatchObject({ before: 'needs_work', after: 'good', beforePoints: 25, afterPoints: 100, delta: 75 })
   })
+})
+
+it.each([
+  'Current student graduating between December 2027 to May 2028',
+  'Current student graduating between December 2027 and May 2028',
+  'December 2027 - May 2028',
+  'December 2027 through May 2028'
+])('treats both ends of %s as inclusive', (text) => {
+  const window = parseGraduationWindow(text)!
+  expect(window.kind).toBe('between')
+  expect(graduationMeets(parseMonthYear('Expected December 2027')!, window)).toBe(true)
+  expect(graduationMeets(parseMonthYear('Expected May 2028')!, window)).toBe(true)
+  expect(graduationMeets(parseMonthYear('November 2027')!, window)).toBe(false)
+  expect(graduationMeets(parseMonthYear('June 2028')!, window)).toBe(false)
+})
+
+it('estimates the TQL match from weighted job skills and excludes generic recruiting language', async () => {
+  const [job, body, seed, pdf] = await Promise.all([
+    readJson<JobDescription>(jobPath), baselineBody(), loadSeed(packageDir), extractPdf(referencePdf)
+  ])
+  const base = { job, body, identity: seed.identity, resumeText: pdf.text,
+    material: pdf.text + '\n' + seed.facts.map(({ text }) => text).join('\n'),
+    strictness: 'own_facts' as const, target: 85, weak: [] }
+  const match = scoreJobMatch(base)
+  expect(match.rate).toBeGreaterThan(10)
+  expect(match.best).toBeGreaterThanOrEqual(match.rate)
+  expect(match.best).toBeLessThan(85)
+  expect(match.gaps.slice(0, 3).map(({ term }) => term)).toEqual(expect.arrayContaining(['C#', '.NET']))
+  const generic = ['Intern', 'Software Development', 'Engineering', job.company].map((term) => ({
+    term, aliases: [], importance: 'required' as const, frequency: 9
+  }))
+  expect(scoreJobMatch({ ...base, job: { ...job, hard_skills: [...job.hard_skills, ...generic] } })).toEqual(match)
+  const allowed = scoreJobMatch({ ...base, allowed: ['C#'], resumeText: pdf.text + '\nC Sharp' })
+  expect(allowed.rate).toBeGreaterThan(match.rate)
+  expect(allowed.best).toBeGreaterThan(match.best)
+  expect(scoreJobMatch({ ...base, strictness: 'none' }).best).toBe(100)
 })

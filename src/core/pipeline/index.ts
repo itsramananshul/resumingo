@@ -1,8 +1,10 @@
 import { access, copyFile, mkdir, readdir, readFile, realpath, rm } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import type { AppEvent } from '../../shared/ipc'
-import type { RunOptions, RunState, RunStepId } from '../../shared/run'
+import type { GraduationOverride, RequirementChoice, RequirementKind, RunOptions, RunState, RunStepId } from '../../shared/run'
 import type { ResumeBody } from '../../shared/types'
+import { refreshGraduationAssessment } from '../ats'
+import { parseMonthYear } from '../ats/window'
 import { lintWorkspace } from '../lint'
 import type { ModelService } from '../models'
 import { ProposalStore, type ApprovalResult } from '../proposals'
@@ -10,6 +12,7 @@ import { safeId, serializeWorkspace } from '../proposals/storage'
 import type { Workspace } from '../workspace'
 import { readJsonIfExists, writeAtomic, writeJsonAtomic } from '../workspace/storage'
 import { bulletAt, diffBodies, withPins } from './body'
+import { applyGraduationOverride, applyRequirementAnswers, restoreRunEducation } from './graduation'
 import { analyze, debate, finishResume, type Execution } from './stages'
 import { json, now, runName, serious, summaryOf } from './support'
 import { exportFiles, invalidateRunOutputs } from './outputs'
@@ -43,6 +46,7 @@ export class RunManager {
     const state = await readJsonIfExists<RunState>(join(directory, 'run.json'))
     if (!state) return undefined
     const edited = await readJsonIfExists<ResumeBody>(join(directory, 'body.json'))
+    if (edited) restoreRunEducation(edited, state)
     if (edited && json(edited) !== json(state.body)) {
       // Proposals and undo update the versioned body independently of generated run metadata.
       invalidateRunOutputs(state)
@@ -97,13 +101,16 @@ export class RunManager {
       throw new Error('Enter an HTTP or HTTPS application URL.')
     }
     const settings = await this.workspace.read('settings.json')
+    const option = options?.graduationOverride
+    const value = cleanGraduationValue(option ?? { enabled: true, value: null })
     const chosen: RunOptions = {
       jobTitleRule: options?.jobTitleRule ?? settings.resume.job_title_rule,
       projectsToShow: options?.projectsToShow ?? settings.resume.projects_to_show,
-      maxRounds: options?.maxRounds ?? settings.debate.max_rounds
+      strictness: settings.resume.strictness ?? 'own_facts',
+      graduationOverride: { enabled: option?.enabled ?? true, value, source: value ? 'user' : 'profile' }
     }
     if (!['off', 'summary_line'].includes(chosen.jobTitleRule) || !Number.isSafeInteger(chosen.projectsToShow) ||
-      chosen.projectsToShow < 0 || !Number.isSafeInteger(chosen.maxRounds) || chosen.maxRounds < 1) {
+      chosen.projectsToShow < 0) {
       throw new Error('Select valid tailoring options.')
     }
     const date = new Date()
@@ -178,10 +185,45 @@ export class RunManager {
     })
   }
 
+  async answerStrategy(id: string, answers: string[]): Promise<RunState> {
+    return this.startTailoring(id, (state) => {
+      const conflicts = state.strategy?.conflicts
+      if (state.status !== 'deadlock' || !conflicts?.some(({ answer }) => !answer) ||
+          !Array.isArray(answers) || answers.length !== conflicts.length ||
+          answers.some((answer) => typeof answer !== 'string' || !answer.trim())) {
+        throw new Error('Answer each source question before drafting.')
+      }
+      conflicts.forEach((conflict, index) => { conflict.answer = answers[index].trim() })
+    }, debateThenFinish)
+  }
+
+  async answerGaps(id: string, keywords: string[]): Promise<RunState> {
+    const updated = await this.update(id, (state) => {
+      const match = state.match
+      if (state.status === 'completed') throw new Error('This run has already finished.')
+      if (!match || !Array.isArray(keywords) || keywords.some((term) => typeof term !== 'string')) {
+        throw new Error('Select keywords from this run.')
+      }
+      const available = new Map([...match.gaps.map(({ term }) => term), ...(state.gapChoices ?? [])]
+        .map((term) => [term.toLowerCase(), term]))
+      const chosen = [...new Set(keywords.map((term) => available.get(term.trim().toLowerCase())))]
+      if (chosen.includes(undefined)) throw new Error('Select keywords from this run.')
+      state.gapChoices = chosen.filter((term): term is string => term !== undefined)
+    })
+    if (!updated.waitingForGaps || updated.status !== 'deadlock') return updated
+    return this.startTailoring(id, (state) => {
+      if (!state.waitingForGaps || state.status !== 'deadlock') throw new Error('The run is no longer waiting for keywords.')
+      delete state.waitingForGaps
+    }, (execution) => debateThenFinish(execution, true))
+  }
+
   async tailor(id: string): Promise<RunState> {
     if ((await this.get(id)).status !== 'analyzed') throw new Error('Analyze the job before tailoring.')
     return this.startTailoring(id, (state) => {
       if (state.status !== 'analyzed') throw new Error('Analyze the job before tailoring.')
+      if (state.requirements?.some(({ kind, answer }) => kind !== 'work_authorization' && !answer)) {
+        throw new Error('Choose a value for each resume requirement before tailoring.')
+      }
     }, debateThenFinish)
   }
 
@@ -207,6 +249,13 @@ export class RunManager {
     const active = this.active.get(id)
     if (active?.controller.signal.aborted) throw new Error('This run is being cancelled.')
     const current = await this.get(id)
+    if (current.status === 'deadlock' && current.layoutPause) return this.resumeLayout(id)
+    if (current.status === 'deadlock' && current.deadlock) {
+      return this.startTailoring(id, (state) => {
+        if (state.status !== 'deadlock' || !state.deadlock) throw new Error('The run is no longer waiting.')
+        delete state.deadlock
+      }, (execution) => debateThenFinish(execution, true))
+    }
     if (current.status !== 'paused') throw new Error('This run is not paused.')
     const phase = active?.phase ?? (current.baselineAts && current.steps.baseline_ats.status === 'done' ? 'tailoring' : 'analyzing')
     const state = await this.update(id, (state) => { state.status = phase })
@@ -217,6 +266,19 @@ export class RunManager {
     else this.launch(id, phase, phase === 'analyzing' ? analyze :
       state.steps.agreement.status === 'done' ? finishResume : debateThenFinish)
     return state
+  }
+
+  private resumeLayout(id: string, accept = false): Promise<RunState> {
+    return this.startTailoring(id, (state) => {
+      if (state.status !== 'deadlock' || !state.layoutPause) throw new Error('The run is no longer waiting on page fit.')
+      if (accept) state.acceptedLayoutPages = state.layoutPause.pages
+      else delete state.acceptedLayoutPages
+      delete state.layoutPause
+    }, (execution) => finishResume(execution, 'layout', true))
+  }
+
+  acceptLayout(id: string): Promise<RunState> {
+    return this.resumeLayout(id, true)
   }
 
   async cancel(id: string): Promise<RunState> {
@@ -251,6 +313,8 @@ export class RunManager {
     if (typeof text !== 'string' || !text.trim()) throw new Error('Enter a directive.')
     const state = await this.update(id, (state) => { state.pendingDirective = text.trim() })
     if (state.status !== 'deadlock') return state
+    if (state.layoutPause) return this.resumeLayout(id)
+    if (state.waitingForGaps || state.strategy?.conflicts.some(({ answer }) => !answer)) return state
     return this.startTailoring(id, (state) => {
       if (state.status !== 'deadlock') throw new Error('This run is no longer waiting for a decision.')
       state.deadlock = undefined
@@ -274,6 +338,81 @@ export class RunManager {
     return this.update(id, (state) => {
       if (!state.body || !bulletAt(state.body, path)) throw new Error('The target bullet does not exist.')
       state.pinned = pinned ? [...new Set([...state.pinned, path])] : state.pinned.filter((entry) => entry !== path)
+    })
+  }
+
+  setGraduationOverride(id: string, request: Pick<GraduationOverride, 'enabled' | 'value'>): Promise<RunState> {
+    const value = cleanGraduationValue(request)
+    return this.update(id, async (state) => {
+      if (this.active.has(id) && ['analyzing', 'tailoring', 'paused'].includes(state.status)) {
+        throw new Error('Wait for this run to finish its current step or cancel it before changing the graduation date.')
+      }
+      const identity = await this.workspace.read('profile/identity.json')
+      const previous = state.options.graduationOverride
+      const oldDate = state.graduationOverride?.value ?? state.baselineBody?.education.date ?? identity.education.graduation
+      const oldOverride = state.graduationOverride
+      const option: GraduationOverride = {
+        enabled: request.enabled, value,
+        source: value === previous?.value ? previous.source : value && value !== identity.education.graduation ? 'user' : 'profile'
+      }
+      const requirement = state.requirements?.find(({ kind }) => kind === 'graduation')
+      if (requirement) requirement.answer = {
+        choice: !option.enabled ? 'keep' : option.source === 'posting_window' ? 'job' : 'custom',
+        value: option.enabled && option.value ? option.value : requirement.current
+      }
+      applyGraduationOverride(state, option, identity.education.graduation)
+      const date = state.graduationOverride?.value ?? identity.education.graduation
+      if (oldDate === date && json(oldOverride) === json(state.graduationOverride)) return
+      invalidateRunOutputs(state)
+      if (state.baselineBody) state.baselineBody.education.date = date
+      if (state.baselineAts && state.job) {
+        const checks = await this.workspace.read('rules/ats_checks.json')
+        const baseline = refreshGraduationAssessment(state.baselineAts, { job: state.job, identity, checks,
+          graduationOverride: state.graduationOverride, requirements: state.requirements })
+        state.baselineAts = baseline
+        state.scoreBefore = baseline.blocked ? 'Blocked' : baseline.score
+        await writeJsonAtomic(join(this.directory(id), 'baseline_ats.json'), baseline)
+      }
+      for (const { body } of state.deadlock?.versions ?? []) body.education.date = date
+      if (state.body) {
+        state.body.education.date = date
+        await this.setBody(state, state.body, await lintWorkspace(state.body, this.workspace, state))
+      }
+    })
+  }
+
+  setRequirement(id: string, kind: RequirementKind, choice: RequirementChoice, custom?: string): Promise<RunState> {
+    return this.update(id, async (state) => {
+      if (state.status !== 'analyzed') throw new Error('Choose requirements after analysis and before tailoring.')
+      const requirement = state.requirements?.find((item) => item.kind === kind)
+      if (!requirement || kind === 'work_authorization' || !['job', 'keep', 'custom'].includes(choice)) {
+        throw new Error('Choose a valid requirement option.')
+      }
+      const value = choice === 'job' ? requirement.suggested : choice === 'keep' ? requirement.current : custom?.trim()
+      if (value === undefined || /[\r\n]/.test(value) || (choice === 'custom' &&
+          (kind === 'gpa' ? !/^\d+(?:\.\d+)?$/.test(value) : !parseMonthYear(value)))) {
+        throw new Error(kind === 'gpa' ? 'Enter a numeric GPA.' : 'Enter a graduation month and year.')
+      }
+      requirement.answer = { choice, value }
+      const identity = await this.workspace.read('profile/identity.json')
+      if (kind === 'graduation') {
+        applyGraduationOverride(state, { enabled: choice !== 'keep', value: value || null,
+          source: choice === 'job' ? 'posting_window' : choice === 'custom' ? 'user' : 'profile' }, requirement.current)
+        if (state.baselineBody) state.baselineBody.education.date = value
+      }
+      if (state.baselineAts && state.job) {
+        const checks = await this.workspace.read('rules/ats_checks.json')
+        const baseline = refreshGraduationAssessment(state.baselineAts, { job: state.job, identity, checks,
+          graduationOverride: state.graduationOverride, requirements: state.requirements })
+        state.baselineAts = baseline
+        state.scoreBefore = baseline.blocked ? 'Blocked' : baseline.score
+        await writeJsonAtomic(join(this.directory(id), 'baseline_ats.json'), baseline)
+      }
+      if (state.body) {
+        const body = structuredClone(state.body)
+        applyRequirementAnswers(body, state)
+        await this.setBody(state, body, await lintWorkspace(body, this.workspace, state))
+      }
     })
   }
 
@@ -340,7 +479,11 @@ export class RunManager {
       return this.startTailoring(id, (state) => { state.deadlock = undefined }, (execution) => debateThenFinish(execution, true))
     }
     if (!['compile', 'layout', 'final_ats', 'export'].includes(step)) throw new Error('Unknown pipeline step.')
-    return this.startTailoring(id, (state) => { state.deadlock = undefined }, (execution) => finishResume(execution, step))
+    return this.startTailoring(id, (state) => {
+      delete state.deadlock
+      delete state.layoutPause
+      if (step === 'compile' || step === 'layout') delete state.acceptedLayoutPages
+    }, (execution) => finishResume(execution, step))
   }
 
   async diff(id: string) {
@@ -381,4 +524,13 @@ export class RunManager {
 
 async function debateThenFinish(execution: Execution, restart = false): Promise<void> {
   if (await debate(execution, restart)) await finishResume(execution)
+}
+
+function cleanGraduationValue(option: Pick<GraduationOverride, 'enabled' | 'value'>): string | null {
+  if (typeof option?.enabled !== 'boolean' || (option.value !== null && typeof option.value !== 'string')) {
+    throw new Error('Select a valid graduation date option.')
+  }
+  const value = option.value?.trim() || null
+  if (value && /[\r\n]/.test(value)) throw new Error('Enter a graduation date on one line.')
+  return value
 }

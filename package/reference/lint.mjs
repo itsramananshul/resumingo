@@ -64,12 +64,6 @@ export function lint(body, profileText, inventoryText, identity, rules) {
     if (/\b(I|my|me)\b/.test(b.text)) add("major", b.where, "first_person", b.text);
   }
 
-  // 6. Never claim skills (skills inventory section 3)
-  const never = ((inventoryText.split("## 3.")[1] || "").split("## 4.")[0]);
-  const neverList = never.split(/[,\n]/).map((s) => s.replace(/\(.*?\)/g, "").trim()).filter((s) => s && !s.startsWith("These") && !s.startsWith("_") && s.length < 30);
-  for (const s of neverList) {
-    if (new RegExp(`(^|[^A-Za-z])${escRe(s)}([^A-Za-z]|$)`, "i").test(allText)) add("blocking", "body", "never_claim_skill", s);
-  }
 
   // 7. Opening verb variety
   const verbs = {};

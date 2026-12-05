@@ -54,13 +54,7 @@ The sample imports through proposal review. Sections 1 and 2 provide resume skil
 | Go | Wrote a course exercise that reads CSV data. |
 | Vue | Built a small form in a front end workshop. |
 
-## 3. Never claim
-
-These skills have no approved evidence in the fictional profile.
-
-C#, .NET, ASP.NET, Angular, Java, Spring, SQL Server, Azure, AWS, GCP, Kubernetes, Terraform, Jenkins, Bitbucket, ServiceNow, Selenium, Cypress, Playwright testing, Jira, Agile, Scrum
-
-## 4. Soft skills and competencies with evidence
+## 3. Soft skills and competencies with evidence
 
 | Competency | Evidence |
 |---|---|

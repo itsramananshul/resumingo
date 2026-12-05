@@ -4,8 +4,11 @@ import { Button, Card, Spinner } from '../../components/ui'
 import { errorMessage, useInvoke, useIpcQuery } from '../../lib/api'
 import { SeedFolderImport } from './SeedFolderImport'
 
-export function Welcome({ onReview }: { onReview: () => void }) {
+import { useApprovalFeedback } from '../pending/useApproval'
+
+export function Welcome() {
   const invoke = useInvoke()
+  const feedback = useApprovalFeedback()
   const settings = useIpcQuery('settings:get')
   const [dismissing, setDismissing] = useState(false)
   const [noticeError, setNoticeError] = useState('')
@@ -31,9 +34,9 @@ export function Welcome({ onReview }: { onReview: () => void }) {
     setBusy(true)
     setError('')
     try {
-      const { proposals } = await invoke('seed:propose', undefined)
-      if (!proposals) throw new Error('There are no seed changes to review.')
-      onReview()
+      const result = await invoke('seed:propose', undefined)
+      feedback(result, 'Sample profile imported')
+      setError(result.rejectedAsInvalid.flatMap(({ reasons }) => reasons).join(' '))
     } catch (cause) { setError(errorMessage(cause)) }
     finally { setBusy(false) }
   }
@@ -41,7 +44,7 @@ export function Welcome({ onReview }: { onReview: () => void }) {
   return <Card className="mx-5 mt-5 space-y-3 p-5 sm:mx-8 sm:mt-8">
     <span className="inline-flex rounded-lg bg-accent/10 p-2 text-accent"><UserRound size={20} aria-hidden /></span>
     <h2 className="text-xl font-semibold tracking-tight">Set up your <span translate="no">Resumingo</span> profile</h2>
-    <p className="max-w-2xl text-sm text-muted">Import the sample profile, choose a folder with your own seed files, or upload a resume you wrote. Review the proposed facts before adding them to your profile.</p>
+    <p className="max-w-2xl text-sm text-muted">Import the sample profile, choose a folder with your own seed files, or upload a resume you wrote.</p>
     {settings.data && !settings.data.license_notice_dismissed && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border bg-subtle px-3 py-2 text-sm">
       <p className="mr-auto">Resumingo is free for personal use. Commercial use needs a license.</p>
       <Button asChild size="sm" variant="outline"><a href="#settings/license">View license</a></Button>
@@ -52,7 +55,7 @@ export function Welcome({ onReview }: { onReview: () => void }) {
     </div>}
     <div className="flex flex-wrap items-start gap-2">
       <Button onClick={() => void importSeed()} disabled={busy}>{busy && <Spinner />} Import seed profile</Button>
-      <SeedFolderImport onReview={onReview} disabled={busy} />
+      <SeedFolderImport disabled={busy} />
       <Button asChild variant="outline"><a href="#resumes"><FileUp size={16} aria-hidden /> Upload my current resume</a></Button>
     </div>
     {error && <p role="alert" className="break-words text-sm text-bad">{error}</p>}

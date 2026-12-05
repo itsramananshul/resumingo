@@ -6,9 +6,9 @@ import { useUnsavedChanges } from '../../lib/router'
 export type SettingValue = string | number | boolean
 export type SaveSetting = (target: string, after: string | null, summary: string) => Promise<void>
 
-export function SettingField({ label, target, value, type = 'text', choices, min, step, placeholder, save }:
+export function SettingField({ label, target, value, type = 'text', choices, min, max, step, placeholder, save, serialize = JSON.stringify }:
   { label: string; target: string; value: SettingValue; type?: 'text' | 'number' | 'switch'; choices?: { value: string; label: string }[];
-    min?: number; step?: number | 'any'; placeholder?: string; save: SaveSetting }) {
+    min?: number; max?: number; step?: number | 'any'; placeholder?: string; save: SaveSetting; serialize?: (value: SettingValue) => string }) {
   const id = useId()
   const [draft, setDraft] = useState(String(value))
   const [error, setError] = useState('')
@@ -24,10 +24,14 @@ export function SettingField({ label, target, value, type = 'text', choices, min
       setError(min === undefined ? 'Enter a number.' : 'Enter a number of at least ' + min + '.')
       return
     }
+    if (type === 'number' && max !== undefined && Number(draft) > max) {
+      setError('Enter a number of at most ' + max + '.')
+      return
+    }
     const next = type === 'number' ? Number(draft) : type === 'switch' ? draft === 'true' : draft.trim()
     if (next === value) { setDraft(String(value)); return }
     setSaving(true)
-    try { await save(target, JSON.stringify(next), 'Edit ' + label) }
+    try { await save(target, serialize(next), 'Edit ' + label) }
     catch (cause) { setError(errorMessage(cause)) }
     finally { setSaving(false) }
   }
@@ -43,7 +47,7 @@ export function SettingField({ label, target, value, type = 'text', choices, min
         value={draft} disabled={saving} onChange={(event) => setDraft(event.target.value)}>
         {!choices.some((choice) => choice.value === draft) && <option value={draft}>{draft || 'Default'}</option>}
         {choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
-      </select> : <Input id={id} name={target} type={type} min={min} step={step ?? (type === 'number' ? 'any' : undefined)}
+      </select> : <Input id={id} name={target} type={type} min={min} max={max} step={step ?? (type === 'number' ? 'any' : undefined)}
         aria-invalid={!!error} aria-describedby={error ? id + '-error' : undefined} spellCheck={false}
         placeholder={placeholder} value={draft} disabled={saving} onChange={(event) => setDraft(event.target.value)} />}
       <Button type="submit" size="sm" variant="outline" disabled={saving || !dirty}>{saving && <Spinner />} Save</Button>

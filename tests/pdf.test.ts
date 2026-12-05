@@ -57,7 +57,7 @@ it('maps wrapped-line orphans to the matching body bullet path', async () => {
   ]
   const result = checkLayout({ pageCount: 1, pages: [page], text: '' }, body)
   expect(result.orphans).toEqual([{ path: 'education.bullets[0]', page: 1, line: 'last line.', words: 2 }])
-  expect(result.ok).toBe(false)
+  expect(result.ok).toBe(true)
 })
 
 describe.skipIf(!await latexAvailable('LaTeX compile'))('local LaTeX compile', () => {

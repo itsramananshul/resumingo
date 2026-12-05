@@ -5,6 +5,7 @@ import { readJsonIfExists, writeJsonAtomic } from './workspace/storage'
 
 export interface AppConfig {
   workspacePath?: string
+  legalAcceptance?: { version: string; acceptedAt: string }
 }
 
 export function resolvePackageDir(options: {

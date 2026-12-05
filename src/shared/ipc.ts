@@ -9,7 +9,8 @@ import type { ApprovalResult, ProposalEdit, ProposalValidation } from '../core/p
 import type { GitCommit, GitFileDiff } from '../core/workspace/git'
 import type { LintViolation } from '../core/lint'
 import type { ModelInfo, WhisperModel } from '../core/speech/types'
-import type { BulletDiff, RunOptions, RunState, RunSummary } from './run'
+import type { BulletDiff, GraduationOverride, RequirementChoice, RequirementKind, RunOptions, RunState, RunSummary } from './run'
+import type { BuiltInTemplate, TemplateChoice, TemplateDraft, TemplateOptions, TemplatePreview, TemplateResume } from './template'
 import type {
   AtsChecks,
   ChatMessage,
@@ -55,6 +56,12 @@ export interface SpeechStatus {
   cliFound: boolean
 }
 
+export interface LegalDocuments {
+  version: string
+  privacyMarkdown: string
+  termsMarkdown: string
+}
+
 export interface IpcContract {
   'app:about': { request: undefined; response: {
     name: string
@@ -63,6 +70,9 @@ export interface IpcContract {
     commercialMarkdown: string
     thirdParty: { name: string; version: string; license: string }[]
   } }
+  'app:legal': { request: undefined; response: LegalDocuments & { accepted: boolean } }
+  'app:acceptLegal': { request: { version: string; agreed: true }; response: void }
+  'app:quitLegal': { request: undefined; response: void }
 
   // Workspace, settings, files
   'workspace:get': { request: undefined; response: WorkspaceInfo }
@@ -79,22 +89,30 @@ export interface IpcContract {
   /** Direct manual edit by the user: applied immediately and committed (origin manual). */
   'edit:manual': { request: { target: string; after: string | null; summary?: string; fact?: { section: string; text: string; quote?: string } }; response: ApprovalResult }
   'rules:get': { request: undefined; response: RulesData }
-  'template:get': { request: undefined; response: { tex: string; lockedRanges: { startLine: number; endLine: number }[] } }
+  'template:get': { request: undefined; response: { tex: string; qrCodeLink: string; lockedRanges: { startLine: number; endLine: number }[] } }
+  'template:list': { request: undefined; response: { base?: TemplateResume; choice: TemplateChoice;
+    presets: { id: BuiltInTemplate; name: string; description: string; thumbnail: string }[] } }
+  'template:generate': { request: { choice: TemplateChoice; target?: TemplateResume; requestId: string }; response: TemplateDraft }
+  'template:preview': { request: { id: string; options: TemplateOptions }; response: TemplatePreview }
+  'template:save': { request: { id: string; revision: string }; response: { sha: string | null; approval?: ApprovalResult } }
 
   // Doctor
   'doctor:run': { request: undefined; response: DoctorReport }
 
   // Profile
   'profile:get': { request: undefined; response: ProfileData }
-  'seed:propose': { request: { directory: string } | undefined; response: { proposals: number } }
+  'seed:propose': { request: { directory: string } | undefined; response: ApprovalResult }
 
   // Proposals, history
   'proposals:pending': { request: undefined; response: ProposalRecord[] }
   'proposals:history': { request: { limit?: number }; response: ProposalRecord[] }
-  'proposals:validate': { request: { id: string }; response: ProposalValidation }
+  'proposals:validate': { request: { id: string; edit?: ProposalEdit }; response: ProposalValidation }
   'proposals:approve': { request: { ids: string[]; edits?: Record<string, ProposalEdit> }; response: ApprovalResult }
   'proposals:reject': { request: { id: string; reason?: string }; response: ProposalRecord }
   'proposals:edit': { request: { id: string; edit: ProposalEdit }; response: ProposalRecord }
+  'proposals:refresh': { request: { ids?: string[] }; response: ProposalRecord[] }
+  'proposals:dismiss': { request: { id: string }; response: ProposalRecord }
+  'profile:restoreFact': { request: { id: string }; response: ApprovalResult }
   'proposals:clear': { request: undefined; response: { cleared: number } }
   'history:log': { request: { limit?: number }; response: GitCommit[] }
   'history:show': { request: { sha: string }; response: GitFileDiff[] }
@@ -107,7 +125,8 @@ export interface IpcContract {
     request: { filePath: string; resumeId?: string; name?: string; isBase?: boolean }
     response: ImportResult
   }
-  'resumes:proposeBase': { request: { id: string; version?: string }; response: ProposalRecord }
+  'resumes:setBase': { request: { id: string; version?: string }; response: ApprovalResult }
+  'resumes:dismissQuestions': { request: { id: string; version: string }; response: void }
   'resumes:answer': { request: { id: string; version?: string; question: string; answer: string }; response: ImportResult }
   'resumes:rename': { request: { id: string; name: string }; response: ResumeMeta }
   /** Compiled preview of a resume version (LaTeX compiled, PDF as is); null for DOCX. */
@@ -130,15 +149,18 @@ export interface IpcContract {
   'chat:messages': { request: { session: string }; response: ChatMessage[] }
   'chat:send': {
     request: { session: string; text: string; inputMode: 'text' | 'voice'; currentScreen: string; currentRunId?: string }
-    response: ChatTurn
+    response: ChatTurn | null
   }
   'chat:cancel': { request: { session: string }; response: void }
+  'chat:undoAction': { request: { session: string; messageId: string; index: number }; response: void }
 
   // Runs
   'runs:list': { request: undefined; response: RunSummary[] }
   'runs:get': { request: { id: string }; response: RunState }
   /** Creates the run folder and starts Analyze (extract job + baseline ATS). Returns immediately. */
   'runs:create': { request: { jobDescription: string; applyUrl?: string; options?: Partial<RunOptions> }; response: RunState }
+  'runs:answerStrategy': { request: { id: string; answers: string[] }; response: RunState }
+  'runs:answerGaps': { request: { id: string; keywords: string[] }; response: RunState }
   'runs:tailor': { request: { id: string }; response: RunState }
   'runs:pause': { request: { id: string }; response: RunState }
   'runs:resume': { request: { id: string }; response: RunState }
@@ -149,6 +171,9 @@ export interface IpcContract {
   /** On deadlock: continue with version index from RunState.deadlock.versions. */
   'runs:pickVersion': { request: { id: string; index: number }; response: RunState }
   'runs:pin': { request: { id: string; path: string; pinned: boolean }; response: RunState }
+  'runs:setRequirement': { request: { id: string; kind: RequirementKind; choice: RequirementChoice; value?: string }; response: RunState }
+  'runs:acceptLayout': { request: { id: string }; response: RunState }
+  'runs:setGraduationOverride': { request: { id: string } & Pick<GraduationOverride, 'enabled' | 'value'>; response: RunState }
   /** Manual bullet edit by the user (applied immediately, linted, recorded). */
   'runs:editBullet': { request: { id: string; path: string; text: string; facts?: string[] }; response: { state: RunState; lint: LintViolation[]; applied: boolean; reason?: string } }
   'runs:rerunStep': { request: { id: string; step: 'compile' | 'layout' | 'final_ats' | 'export' }; response: RunState }
@@ -191,6 +216,7 @@ export interface AppEventMap {
   'chat:status': { session: string; state: 'thinking' | 'idle' | 'error'; elapsedMs: number; message?: string }
   'chat:log': { session: string; text: string }
   'import:progress': { resumeId?: string; message: string }
+  'template:progress': { requestId: string; message: string }
   'notes:progress': { id: string; message: string }
   'speech:partial': { sessionId: string; text: string }
   'speech:installProgress': { model: WhisperModel; received: number; total: number }

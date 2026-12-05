@@ -11,6 +11,7 @@
         "add_fact",
         "update_fact",
         "archive_fact",
+        "restore_fact",
         "update_identity",
         "add_skill",
         "move_skill",
@@ -26,12 +27,19 @@
         "update_template_knob",
         "set_base_resume",
         "start_run",
-        "rerun_step"
+        "rerun_step",
+        "pause_run",
+        "resume_run",
+        "send_directive",
+        "continue_run",
+        "rerun_from",
+        "set_qr_code",
+        "answer_gaps"
       ]
     },
     "target": {
       "type": "string",
-      "description": "What it changes: fact:O12, identity.education.gpa, skills.verified, rules.banned_titles, ats_rules, checks.hard_skills_keywords.weight, settings.debate.max_rounds, run.<id>.experience[0].bullets[2], knob:line_spacing"
+      "description": "What it changes: fact:O12, identity.education.gpa, skills.verified, rules.banned_titles, ats_rules, checks.hard_skills_keywords.weight, settings.debate.pause_on_stall, run.<id>.experience[0].bullets[2], knob:line_spacing"
     },
     "summary": {
       "type": "string",

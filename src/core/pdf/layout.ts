@@ -41,43 +41,52 @@ export interface LayoutCheck {
   ok: boolean
   pageCount: number
   overflowLines: number
+  bulletLines?: { path: string; page: number; lines: number; lastLine: string; lastLineWidthPercent: number }[]
+  density?: { page: number; lines: number; medianLineGapPt: number; verticalUsePercent: number }[]
   orphans: { path: string; page: number; line: string; words: number }[]
   freeLinesAtBottom: { page: number; lines: number }[]
 }
 
 export function checkLayout(
-  pdf: PdfText, body: ResumeBody, options: { bottomMarginPt?: number } = {}
+  pdf: PdfText, body: ResumeBody, options: { bottomMarginPt?: number; horizontalMarginsPt?: number } = {}
 ): LayoutCheck {
   const paths = bodyBullets(body)
   const orphans: LayoutCheck['orphans'] = []
   const freeLinesAtBottom: LayoutCheck['freeLinesAtBottom'] = []
-  let active: { index: number; lines: PdfLine[]; page: number } | undefined
+  const bulletLines: NonNullable<LayoutCheck['bulletLines']> = []
+  const density: NonNullable<LayoutCheck['density']> = []
+  let active: { index: number; lines: PdfLine[]; page: number; width: number } | undefined
   let bulletIndex = 0
   let overflowLines = 0
 
   function finish(): void {
-    if (!active || active.lines.length < 2) return
-    const line = active.lines.at(-1)!.text
+    if (!active) return
+    const tail = active.lines.at(-1)!
+    const line = tail.text
     const count = words(line)
     const path = paths[active.index]?.where
-    if (path && count >= 1 && count <= 2) {
-      orphans.push({ path, page: active.page, line, words: count })
-    }
+    if (!path) return
+    const width = Math.max(...tail.items.map(({ x, width }) => x + width)) - tail.x
+    bulletLines.push({ path, page: active.page, lines: active.lines.length, lastLine: line,
+      lastLineWidthPercent: Math.min(100, Math.round(width * 100 / Math.max(1, active.width))) })
+    if (active.lines.length > 1 && count >= 1 && count <= 2) orphans.push({ path, page: active.page, line, words: count })
   }
 
   for (const page of pdf.pages) {
     const lines = groupLines(page)
     if (page.number > 1) overflowLines += lines.length
+    const width = page.width - (options.horizontalMarginsPt ?? 43.2)
     for (const line of lines) {
       if (bulletStart.test(line.text)) {
         finish()
-        active = { index: bulletIndex++, lines: [line], page: page.number }
+        active = { index: bulletIndex++, lines: [line], page: page.number, width }
       } else if (active && (standardHeading.test(line.text) || line.x <= active.lines[0].x + 1)) {
         finish()
         active = undefined
       } else if (active) {
         active.lines.push(line)
         active.page = page.number
+        active.width = width
       }
     }
 
@@ -85,8 +94,11 @@ export function checkLayout(
       .filter((distance) => distance >= 5 && distance <= 18).sort((a, b) => a - b)
     const leading = steps[Math.floor(steps.length / 2)] ?? 11
     const free = page.height - (options.bottomMarginPt ?? 21.6) - (lines.at(-1)?.y ?? 0)
+    const span = (lines.at(-1)?.y ?? 0) - (lines[0]?.y ?? 0)
+    density.push({ page: page.number, lines: lines.length, medianLineGapPt: Math.round(leading * 10) / 10,
+      verticalUsePercent: Math.round(span * 100 / Math.max(1, page.height)) })
     freeLinesAtBottom.push({ page: page.number, lines: Math.max(0, Math.floor(free / leading)) })
   }
   finish()
-  return { ok: pdf.pageCount === 1 && !orphans.length, pageCount: pdf.pageCount, overflowLines, orphans, freeLinesAtBottom }
+  return { ok: pdf.pageCount === 1, pageCount: pdf.pageCount, overflowLines, orphans, freeLinesAtBottom, bulletLines, density }
 }

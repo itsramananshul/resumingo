@@ -355,7 +355,7 @@
           },
           "target": {
             "type": "string",
-            "description": "What it changes: fact:O12, identity.education.gpa, skills.verified, rules.banned_titles, ats_rules, checks.hard_skills_keywords.weight, settings.debate.max_rounds, run.<id>.experience[0].bullets[2], knob:line_spacing"
+            "description": "What it changes: fact:O12, identity.education.gpa, skills.verified, rules.banned_titles, ats_rules, checks.hard_skills_keywords.weight, settings.debate.pause_on_stall, run.<id>.experience[0].bullets[2], knob:line_spacing"
           },
           "summary": {
             "type": "string",

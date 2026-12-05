@@ -1,12 +1,13 @@
 import { app, BrowserWindow, dialog, nativeTheme, shell, systemPreferences } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { prepareWorkspace, resolvePackageDir } from '../core/paths'
+import { resolvePackageDir } from '../core/paths'
 import { createHandlers } from './handlers'
 import { localDocument } from './handlers/files'
+import { loadLegal } from './handlers/legal'
 import { installIpc, sendAppEvent } from './ipc'
 import { secureWindow } from './security'
-import { createServices } from './services'
+import { deferServices } from './services'
 
 // Resolve Electron's existing data directory before changing the display name.
 app.setName('Resume Tailor')
@@ -25,21 +26,23 @@ let mainWindow: BrowserWindow | null = null
 async function start(): Promise<void> {
   nativeTheme.themeSource = 'dark'
   const userData = app.getPath('userData')
-  const { directory, config } = await prepareWorkspace(userData)
   const appRoot = app.getAppPath()
+  const licenseRoot = app.isPackaged ? process.resourcesPath : appRoot
+  const legal = await loadLegal(userData, licenseRoot)
   const packageDir = resolvePackageDir({ appRoot, isPackaged: app.isPackaged, resourcesPath: process.resourcesPath })
   const localResources = app.isPackaged ? process.resourcesPath : join(appRoot, 'resources')
-  const services = await createServices(directory, {
+  const workspace = deferServices({
     packageDir, userData, mockDir: join(app.isPackaged ? process.resourcesPath : appRoot, 'mock'),
     bundledWhisper: process.platform === 'win32' ? join(localResources, 'whisper', 'cpu', 'whisper-cli.exe') : undefined,
     testAudio: join(localResources, 'test-audio', 'update_gpa.wav')
-  }, config, (event) => sendAppEvent(mainWindow, event))
+  }, (event) => sendAppEvent(mainWindow, event))
+  if (legal.isAccepted()) await workspace.open()
   const devServer = !app.isPackaged && process.env.ELECTRON_RENDERER_URL
   const entry = devServer ? new URL(devServer) : pathToFileURL(join(__dirname, '../renderer/index.html'))
   if (devServer && entry.origin !== 'http://127.0.0.1:5173') {
     throw new Error('The development renderer must use the configured local Vite server.')
   }
-  installIpc(createHandlers(services, {
+  installIpc(createHandlers(workspace.services, {
     'dialog:openFile': async ({ title, filters, directory }) => {
       const options: Electron.OpenDialogOptions = { title, filters, properties: [directory ? 'openDirectory' : 'openFile'] }
       const result = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options)
@@ -54,8 +57,8 @@ async function start(): Promise<void> {
       const error = await shell.openPath(await localDocument(path))
       if (error) throw new Error(error)
     }
-  }, appRoot, app.isPackaged ? process.resourcesPath : appRoot,
-  () => systemPreferences.getMediaAccessStatus('microphone')), () => mainWindow, entry)
+  }, appRoot, legal, { licenseRoot, microphoneStatus: () => systemPreferences.getMediaAccessStatus('microphone'),
+    quit: () => app.quit(), openWorkspace: workspace.open }), () => mainWindow, entry)
 
   async function createWindow(): Promise<void> {
     const window = new BrowserWindow({
@@ -79,7 +82,9 @@ async function start(): Promise<void> {
     })
     window.on('page-title-updated', (event) => event.preventDefault())
     mainWindow = window
-    secureWindow(window, entry)
+    secureWindow(window, entry, legal.isAccepted, (url) => {
+      if (legal.canOpenLink(url)) void shell.openExternal(url).catch(() => {})
+    })
     window.once('ready-to-show', () => window.show())
     window.on('closed', () => { if (mainWindow === window) mainWindow = null })
     await window.loadURL(entry.href)

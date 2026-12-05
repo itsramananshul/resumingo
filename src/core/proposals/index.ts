@@ -8,9 +8,10 @@ import type { MyRules, Profile, Proposal, ProposedFact, ProposalOrigin, Proposal
 import { approvedBulletLibrary, readBaseSelection, stageBaseBulletLibrary, syncBaseMetadata, verifyBaseResume, versionPath,
   type BaseCheck } from '../import/base'
 import { bundledSeedRef, extractNumbers } from '../import/seed'
+import { templateQrLink } from '../resume/qr'
 import type { Workspace } from '../workspace'
 import { readJson, readJsonIfExists, writeAtomic, writeJsonAtomic } from '../workspace/storage'
-import { applyAction, currentIdentityValue, currentRunBulletValue, currentSkillList, type ActionResult, type BaseSelection,
+import { applyAction, currentIdentityValue, currentRunBulletValue, currentSkillList, isImmediateChatAction, type ActionResult, type BaseSelection,
   type RunIntent } from './actions'
 import { Changes, readJsonLines, readOptional, serializeWorkspace, StaleProposalError } from './storage'
 import { verifyFactSource } from './evidence'
@@ -20,9 +21,20 @@ export type { BaseCheck, BaseSelection, RunIntent }
 export type { Proposal, ProposalOrigin, ProposalRecord } from '../../shared/types'
 
 export type ProposalInput = Omit<Proposal, 'id'> & { id?: string; sourceQuote?: string }
-export interface ProposalEdit { after?: string | null; fact?: Partial<ProposedFact> | null }
-export interface ProposalValidation { ok: boolean; reasons: string[]; stale?: true }
-export interface InvalidApproval { id: string; reasons: string[]; stale?: true }
+export interface ProposalEdit {
+  after?: string | null
+  fact?: Partial<ProposedFact> | null
+  answer?: { question: string; text: string }
+}
+export interface ProposalValidation {
+  ok: boolean
+  reasons: string[]
+  stale?: true
+  current?: string | null
+  canRefresh?: boolean
+  alreadyApplied?: boolean
+}
+export interface InvalidApproval extends Omit<ProposalValidation, 'ok'> { id: string }
 export interface ApprovalResult {
   sha: string | null
   applied: ProposalRecord[]
@@ -67,11 +79,21 @@ async function validateAction(proposal: Proposal, changes: Changes, origin?: Pro
   if (errors.length) return { invalid: { ok: false, reasons: errors } }
   try {
     await verifyFactSource(proposal, changes.workspace, origin)
+    const fact = proposal.fact
+    const add = proposal.action === 'add_fact' && proposal.before === null
+    const update = proposal.action === 'update_fact'
+    if ((origin?.type === 'import' || origin?.type === 'seed') && (add || update) && fact && proposal.after === fact.text) {
+      const { facts } = await changes.readJson<Profile>('profile/profile.json')
+      const existing = facts.find(({ id, status, section, text }) =>
+        status === 'active' && section === fact.section && text === fact.text && (add || proposal.target === 'fact:' + id))
+      if (existing) return { result: { factId: existing.id, alreadyApplied: true } }
+    }
     const result = await applyAction[proposal.action](proposal, changes)
     return { result }
   } catch (error) {
     return { invalid: { ok: false, reasons: (error instanceof Error ? error.message : String(error)).split('\n'),
-      ...(error instanceof StaleProposalError ? { stale: true as const } : {}) } }
+      ...(error instanceof StaleProposalError ? { stale: true as const, current: error.current,
+        canRefresh: error.canRefresh, alreadyApplied: error.alreadyApplied } : {}) } }
   }
 }
 
@@ -92,7 +114,19 @@ function edited(record: ProposalRecord, edit: ProposalEdit): ProposalRecord {
     next.fact = { ...merged, text, numbers: typeof text === 'string' ? [...new Set(extractNumbers(text))] : [] }
   }
   const now = new Date().toISOString()
-  return { ...next, editedAt: now, updatedAt: now, validationReasons: undefined }
+  if (edit.answer) {
+    const { question, text } = edit.answer
+    if (!record.questions.includes(question) || !text.trim()) throw new Error('Enter an answer to this proposal’s question.')
+    next.answers = { ...record.answers, [question]: text.trim() }
+  }
+  const changed = 'after' in edit || 'fact' in edit
+  return { ...next, updatedAt: now, ...(changed ? { editedAt: now, validationReasons: undefined,
+    ...(record.status === 'already_applied' ? { status: 'pending' as const } : {}) } : {}) }
+}
+
+function needsReview(record: ProposalRecord): boolean {
+  return record.status === 'pending' || record.status === 'stale' ||
+    (record.status === 'already_applied' && !record.dismissedAt)
 }
 
 function addRemap(remaps: Map<string, Map<string, string>>, record: ProposalRecord): void {
@@ -124,10 +158,10 @@ export class ProposalStore {
     return readJsonLines<ProposalRecord>(this.historyPath)
   }
 
-  private current(events: ProposalRecord[]): Map<string, ProposalRecord> {
+  private current(events: ProposalRecord[], orderByUpdate = true): Map<string, ProposalRecord> {
     const records = new Map<string, ProposalRecord>()
     for (const event of events) {
-      records.delete(event.id)
+      if (orderByUpdate) records.delete(event.id)
       records.set(event.id, event)
     }
     return records
@@ -142,7 +176,8 @@ export class ProposalStore {
   }
 
   async listPending(): Promise<ProposalRecord[]> {
-    return [...this.current(await this.history()).values()].filter(({ status }) => status === 'pending')
+    return [...this.current(await this.history(), false).values()].filter((record) =>
+      needsReview(record) && (record.origin.type === 'chat' || record.origin.type === 'notes'))
   }
 
   async get(id: string): Promise<ProposalRecord | undefined> {
@@ -163,30 +198,36 @@ export class ProposalStore {
       ...(input.sourceQuote === undefined ? {} : { sourceQuote: input.sourceQuote }) }
   }
 
-  replaceImportProposals(ref: string, proposals: readonly ProposalInput[],
-    save: (records: ProposalRecord[]) => Promise<void>): Promise<ProposalRecord[]> {
+  applyImport(origin: ProposalOrigin & { type: 'import' | 'seed' }, fileName: string,
+    prepare: () => Promise<readonly ProposalInput[]>, rollback?: () => Promise<void>,
+    stageBase?: (changes: Changes, base: BaseSelection) => Promise<string[]>): Promise<ApprovalResult> {
     return serializeWorkspace(this.workspace, async () => {
-      const reason = 'Replaced after an answer to an import question.'
-      const existing = [...this.current(await this.history()).values()].filter((record) =>
-        record.origin.type === 'import' && record.origin.ref === ref && record.action !== 'set_base_resume' &&
-        record.rejectionReason !== reason)
       const now = new Date().toISOString()
-      const replaced = existing.filter(({ status }) => status === 'pending').map((record): ProposalRecord => ({
-        ...record, status: 'rejected', rejectionReason: reason, updatedAt: now
-      }))
-      const handled = existing.filter(({ status }) => status !== 'pending')
-      const signature = ({ action, target, after }: ProposalInput) => JSON.stringify([action, target, after])
-      const seen = new Set(handled.map(signature))
-      const records: ProposalRecord[] = []
-      for (const input of proposals) {
-        const key = signature(input)
-        if (seen.has(key)) continue
-        seen.add(key)
-        records.push(this.pendingRecord(input, { type: 'import', ref }, now))
+      let commitCompleted = false
+      try {
+        const records = (await prepare()).map((input) => this.pendingRecord(input, origin, now))
+        return await this.approve(records.map(({ id }) => id), {}, { records, fileName, stageBase,
+          committed: () => { commitCompleted = true } })
+      } catch (error) {
+        if (!commitCompleted) await rollback?.()
+        throw error
       }
-      await save([...handled, ...records])
-      await this.append([...replaced, ...records])
-      return records
+    })
+  }
+
+  applyChatAction(ref: string, proposal: ProposalInput): Promise<ApprovalResult> {
+    return serializeWorkspace(this.workspace, async () => {
+      if (!isImmediateChatAction(proposal)) throw new Error('This change requires approval.')
+      const record = this.pendingRecord(proposal, { type: 'chat', ref }, new Date().toISOString())
+      return this.approve([record.id], {}, { records: [record], chatAction: true })
+    })
+  }
+
+  migrateImports(): Promise<ApprovalResult> {
+    return serializeWorkspace(this.workspace, async () => {
+      const records = [...this.current(await this.history(), false).values()].filter((record) =>
+        (record.origin.type === 'import' || record.origin.type === 'seed') && needsReview(record))
+      return this.approve(records.map(({ id }) => id), {}, { records, migration: true })
     })
   }
 
@@ -204,8 +245,55 @@ export class ProposalStore {
   editProposal(id: string, edit: ProposalEdit): Promise<ProposalRecord | undefined> {
     return serializeWorkspace(this.workspace, async () => {
       const record = await this.get(id)
-      if (record?.status !== 'pending') return undefined
+      if (!record || !needsReview(record)) return undefined
       const next = edited(record, edit)
+      await this.append([next])
+      return next
+    })
+  }
+
+  async validatePending(id: string, edit?: ProposalEdit): Promise<ProposalValidation> {
+    const record = await this.get(id)
+    if (!record || !needsReview(record) || (record.status === 'already_applied' && !edit)) {
+      return { ok: false, reasons: ['This proposal is not pending.'] }
+    }
+    const result = await validate(edit ? edited(record, edit) : record, this.workspace)
+    if (record.status === 'stale' && result.ok) {
+      return { ok: false, stale: true, current: record.before, canRefresh: true,
+        reasons: ['Refresh this proposal before approving.'] }
+    }
+    return result
+  }
+
+  refresh(ids?: readonly string[]): Promise<ProposalRecord[]> {
+    return serializeWorkspace(this.workspace, async () => {
+      const selection = ids && new Set(ids)
+      const refreshed: ProposalRecord[] = []
+      const now = new Date().toISOString()
+      for (const record of await this.listPending()) {
+        if ((selection && !selection.has(record.id)) || record.status === 'already_applied') continue
+        const checked = await validate(record, this.workspace)
+        if (checked.canRefresh === false || (!checked.stale && record.status !== 'stale')) continue
+        const before = checked.stale ? checked.current ?? null : record.before
+        const next = { ...record, before, refreshedAt: now, updatedAt: now }
+        const revalidated = await validate(next, this.workspace)
+        const sameText = record.action === 'update_identity' && record.target !== 'identity.roles'
+          ? (record.after || null) === (before || null) : record.after === before
+        const alreadyApplied = checked.alreadyApplied || (revalidated.ok && sameText)
+        refreshed.push({ ...next, status: alreadyApplied ? 'already_applied' : revalidated.stale ? 'stale' : 'pending',
+          validationReasons: alreadyApplied || revalidated.ok ? undefined : revalidated.reasons })
+      }
+      await this.append(refreshed)
+      return refreshed
+    })
+  }
+
+  dismiss(id: string): Promise<ProposalRecord | undefined> {
+    return serializeWorkspace(this.workspace, async () => {
+      const record = await this.get(id)
+      if (record?.status !== 'already_applied' || record.dismissedAt) return undefined
+      const now = new Date().toISOString()
+      const next = { ...record, dismissedAt: now, updatedAt: now }
       await this.append([next])
       return next
     })
@@ -214,7 +302,8 @@ export class ProposalStore {
   clearPending(): Promise<ProposalRecord[]> {
     return serializeWorkspace(this.workspace, async () => {
       const updatedAt = new Date().toISOString()
-      const rejected = (await this.listPending()).map((record): ProposalRecord => ({
+      const rejected = (await this.listPending()).map((record): ProposalRecord => record.status === 'already_applied'
+        ? { ...record, dismissedAt: updatedAt, updatedAt } : ({
         ...record, status: 'rejected', rejectionReason: 'Cleared from pending changes.', updatedAt
       }))
       await this.append(rejected)
@@ -226,12 +315,15 @@ export class ProposalStore {
     return serializeWorkspace(this.workspace, async () => this.approve(ids, edits))
   }
 
-  private async approve(ids: readonly string[], edits: Readonly<Record<string, ProposalEdit>>): Promise<ApprovalResult> {
+  private async approve(ids: readonly string[], edits: Readonly<Record<string, ProposalEdit>>,
+    direct?: { records: ProposalRecord[]; fileName?: string; migration?: boolean; chatAction?: boolean; committed?: () => void;
+      stageBase?: (changes: Changes, base: BaseSelection) => Promise<string[]> }): Promise<ApprovalResult> {
     const records = this.current(await this.history())
-    const changes = new Changes(this.workspace)
+    for (const record of direct?.records ?? []) records.set(record.id, record)
+    const changes = new Changes(this.workspace, !!direct?.stageBase)
     const previousBase = await readBaseSelection(this.workspace)
     for (const record of records.values()) {
-      if (['approved', 'edited_and_approved'].includes(record.status)) addRemap(changes.factRemaps, record)
+      if (['approved', 'edited_and_approved', 'already_applied'].includes(record.status)) addRemap(changes.factRemaps, record)
     }
 
     const applied: ProposalRecord[] = []
@@ -244,20 +336,42 @@ export class ProposalStore {
 
     for (const id of new Set(ids)) {
       const original = records.get(id)
-      if (original?.status !== 'pending') {
+      if (!original || (direct ? !needsReview(original) : original.status !== 'pending')) {
         rejectedAsInvalid.push({ id, reasons: original?.validationReasons ?? ['This proposal is not pending.'],
           ...(original?.status === 'stale' ? { stale: true } : {}) })
         continue
       }
       const record = Object.hasOwn(edits, id) ? edited(original, edits[id]) : original
-      const action = await validateAction(schemaFields(record), changes, record.origin)
-      if ('invalid' in action) {
-        const { reasons, stale } = action.invalid
-        rejectedAsInvalid.push({ id, reasons, ...(stale ? { stale } : {}) })
-        events.push({ ...record, status: stale ? 'stale' : 'pending', updatedAt, validationReasons: reasons })
+      if (direct?.migration && record.status === 'already_applied') {
+        events.push({ ...record, dismissedAt: updatedAt, updatedAt })
         continue
       }
-      const { paths = [], factId, intent, base: nextBase } = action.result
+      const importedAction = ['add_fact', 'update_fact', 'archive_fact', 'update_identity', 'add_skill', 'set_base_resume']
+      const action = direct && !direct.chatAction && !importedAction.includes(record.action)
+        ? { invalid: { ok: false, reasons: ['This action is unsupported for an import.'] } as ProposalValidation }
+        : await validateAction(schemaFields(record), changes, record.origin)
+      if ('invalid' in action) {
+        const { ok: _ok, ...invalid } = action.invalid
+        const { reasons, stale } = invalid
+        const alreadyApplied = direct && (invalid.alreadyApplied ||
+          (stale && record.after !== null && record.after === invalid.current))
+        if (alreadyApplied) {
+          events.push({ ...record, status: 'already_applied', updatedAt, dismissedAt: updatedAt, validationReasons: undefined })
+          continue
+        }
+        rejectedAsInvalid.push({ id, ...invalid })
+        events.push({ ...record, status: direct ? 'rejected' : stale ? 'stale' : 'pending', updatedAt,
+          validationReasons: reasons, ...(direct ? { rejectionReason: reasons.join(' ') } : {}) })
+        continue
+      }
+      const { paths = [], factId, intent, base: nextBase, alreadyApplied } = action.result
+      if (alreadyApplied) {
+        const matched: ProposalRecord = { ...record, status: 'already_applied', updatedAt, dismissedAt: updatedAt,
+          appliedDiff: { paths: [], before: record.before, after: record.after, ...(factId ? { factId } : {}) } }
+        events.push(matched)
+        addRemap(changes.factRemaps, matched)
+        continue
+      }
       if (intent) intents.push(intent)
       const approved: ProposalRecord = { ...record, status: record.editedAt ? 'edited_and_approved' : 'approved',
         updatedAt, validationReasons: undefined,
@@ -266,6 +380,7 @@ export class ProposalStore {
       if (nextBase) {
         base = nextBase
         baseApproval = approved
+        if (direct?.stageBase) approved.appliedDiff!.paths = [...new Set([...paths, ...await direct.stageBase(changes, nextBase)])]
       }
       applied.push(approved)
       events.push(approved)
@@ -287,12 +402,23 @@ export class ProposalStore {
       sampleSeed.appliedDiff!.paths.push(path)
     }
 
+    if (direct?.migration && rejectedAsInvalid.length) {
+      changes.setJson('proposals/import-migration.json', rejectedAsInvalid.map(({ id, reasons }) => ({ id, reasons })))
+    }
     const diff = await changes.contentChanges()
     const origins = new Set(applied.map(({ origin }) => origin.type))
     const summaries = applied.slice(0, 3).map(({ summary }) => singleLine(summary)).filter(Boolean)
-    const message = 'Approved ' + applied.length + (applied.length === 1 ? ' change from ' : ' changes from ') +
+    const factCount = applied.filter(({ action }) => action.endsWith('_fact')).length
+    const skillCount = applied.filter(({ action }) => action === 'add_skill').length
+    const message = direct?.migration
+      ? 'Migrated pending imports' + (rejectedAsInvalid.length ? '\n\nDropped ' + rejectedAsInvalid.length + ' invalid import changes. See the recorded reasons.' : '')
+      : direct?.fileName
+        ? 'Imported ' + singleLine(direct.fileName) + ': ' + factCount + ' facts, identity, ' + skillCount + ' skills'
+        : direct?.chatAction && applied.length ? singleLine(applied[0].summary)
+          : 'Approved ' + applied.length + (applied.length === 1 ? ' change from ' : ' changes from ') +
       (origins.size === 1 ? [...origins][0] : 'multiple sources') + (summaries.length ? ': ' + summaries.join(', ') : '')
     const sha = await changes.commit(message, diff) ?? null
+    direct?.committed?.()
     const warnings: string[] = []
     if (sha) {
       const generatedOriginals = diff.flatMap(({ path, original }) =>
@@ -363,6 +489,7 @@ export class ProposalStore {
       else if (target === 'style_rules' || target === 'style_rules.md') action = 'update_style_rule'
       else if (target.startsWith('checks.')) action = 'update_check_weight'
       else if (target.startsWith('settings.')) action = 'update_setting'
+      else if (target === 'template.qr_code_link') action = 'set_qr_code'
       else if (target.startsWith('knob:') || /^run\..+\.knob:/.test(target)) action = 'update_template_knob'
       else if (target.startsWith('resume:')) action = 'set_base_resume'
       else if (target.startsWith('skill:')) action = 'move_skill'
@@ -404,6 +531,10 @@ export class ProposalStore {
       const check = checks.find(({ id }) => id === parts?.[1])
       const value = check && parts ? check[parts[2]] : undefined
       before = value === undefined ? null : JSON.stringify(value)
+    }
+    if (before === undefined && action === 'set_qr_code') {
+      const url = templateQrLink(await this.workspace.readText('template/resume_template.tex'))
+      before = url ? JSON.stringify(url) : null
     }
     if (before === undefined && action === 'update_setting') {
       const settings: Settings = await this.workspace.read('settings.json')

@@ -11,8 +11,11 @@ export class CodexAdapter extends CliAdapter {
     super('codex', options)
   }
 
-  protected async invocation({ flags }: ModelCli, schema: OutputSchema): Promise<ModelInvocation> {
-    const args = ['exec']
+  protected async invocation({ flags }: ModelCli, schema: OutputSchema, researchOnline: boolean): Promise<ModelInvocation> {
+    const args = researchOnline ? ['--search', 'exec'] : ['exec']
+    if (supportedFlag(flags, '--disable')) {
+      args.push('--disable', 'shell_tool', '--disable', 'unified_exec')
+    }
     const sandbox = supportedFlag(flags, '-s', '--sandbox')
     if (sandbox) args.push(sandbox, 'read-only')
     for (const flag of ['--skip-git-repo-check', '--ephemeral', '--ignore-user-config']) {
@@ -30,6 +33,7 @@ export class CodexAdapter extends CliAdapter {
     const config = supportedFlag(flags, '-c', '--config')
     const { codex_model, codex_reasoning_effort } = this.options.settings.models
     if (config) args.push(config, `model_reasoning_effort=${codex_reasoning_effort || 'medium'}`)
+    if (config && !researchOnline && supportedFlag(flags, '--disable')) args.push(config, 'web_search="disabled"')
     const model = supportedFlag(flags, '-m', '--model')
     if (model && codex_model) args.push(model, codex_model)
     args.push('-')

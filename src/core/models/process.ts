@@ -14,14 +14,14 @@ export function runModelProcess(
   cli: ModelCli,
   args: string[],
   input: string,
-  options: { cwd: string; signal: AbortSignal; onLog?: ModelRunOptions['onLog'] }
+  options: { cwd: string; env?: NodeJS.ProcessEnv; signal: AbortSignal; onLog?: ModelRunOptions['onLog'] }
 ): Promise<CliResult> {
   const { signal, onLog } = options
   signal.throwIfAborted()
   return new Promise((resolve, reject) => {
     const child = spawn(cli.executable, args, {
       cwd: options.cwd,
-      env: cli.env,
+      env: options.env ?? cli.env,
       windowsHide: true,
       stdio: ['pipe', 'pipe', 'pipe']
     })

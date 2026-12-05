@@ -2,8 +2,11 @@ import { useState } from 'react'
 import { Button, Spinner } from '../../components/ui'
 import { errorMessage, useInvoke } from '../../lib/api'
 
-export function SeedFolderImport({ onReview, disabled = false }: { onReview?: () => void; disabled?: boolean }) {
+import { useApprovalFeedback } from '../pending/useApproval'
+
+export function SeedFolderImport({ disabled = false }: { disabled?: boolean }) {
   const invoke = useInvoke()
+  const feedback = useApprovalFeedback()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
@@ -15,11 +18,10 @@ export function SeedFolderImport({ onReview, disabled = false }: { onReview?: ()
     try {
       const directory = await invoke('dialog:openFile', { title: 'Select a seed folder', directory: true })
       if (!directory) return
-      const { proposals } = await invoke('seed:propose', { directory })
-      if (proposals) onReview?.()
-      if (!onReview || !proposals) {
-        setStatus(proposals ? 'Review the imported proposals in Pending changes.' : 'There are no seed changes to review.')
-      }
+      const result = await invoke('seed:propose', { directory })
+      feedback(result, 'Seed profile imported')
+      setStatus(result.sha ? '' : 'No profile changes were needed.')
+      setError(result.rejectedAsInvalid.flatMap(({ reasons }) => reasons).join(' '))
     } catch (cause) { setError(errorMessage(cause)) }
     finally { setBusy(false) }
   }

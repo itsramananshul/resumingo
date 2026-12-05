@@ -25,7 +25,7 @@ export class ClaudeAdapter extends CliAdapter {
     super('claude', options)
   }
 
-  protected invocation(cli: ModelCli, schema: OutputSchema): ModelInvocation {
+  protected invocation(cli: ModelCli, schema: OutputSchema, researchOnline: boolean): ModelInvocation {
     const { flags } = cli
     const print = supportedFlag(flags, '-p', '--print')
     const args = print ? [print] : []
@@ -34,11 +34,11 @@ export class ClaudeAdapter extends CliAdapter {
 
     const restrictions: string[] = []
     for (const [flag, ...values] of [
-      ['--tools', ''],
+      ['--tools', researchOnline ? 'WebSearch,WebFetch' : ''],
       ['--strict-mcp-config'],
       ['--disable-slash-commands'],
       ['--setting-sources', 'project'],
-      ['--system-prompt', SYSTEM_PROMPT],
+      ['--system-prompt', researchOnline ? 'Use only WebSearch and WebFetch for public job research. Return only the requested JSON.' : SYSTEM_PROMPT],
       ['--no-session-persistence']
     ]) {
       if (supportedFlag(flags, flag)) restrictions.push(flag, ...values)

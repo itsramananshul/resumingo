@@ -3,35 +3,37 @@ import { navigate } from '../../lib/router'
 import { useState } from 'react'
 import { ChevronLeft, Sparkles } from 'lucide-react'
 import type { RunOptions } from '../../../shared/run'
-import type { Settings } from '../../../shared/types'
+import type { ModelRoleChoice, ResumeStrictness } from '../../../shared/types'
 import { Card, CardSection, Spinner } from '../../components/ui'
+import { GraduationOverrideHelp, GraduationOverrideOption } from './GraduationOverrideControl'
 
 interface Options {
   jobTitleRule: RunOptions['jobTitleRule']
   projectsToShow: number
-  maxRounds: number
 }
 
-const DEFAULT_OPTIONS: Options = { jobTitleRule: 'off', projectsToShow: 3, maxRounds: 4 }
+const adapters: Record<ModelRoleChoice, string> = { auto: 'Auto', claude: 'Claude', codex: 'Codex', opencode: 'OpenCode' }
+const strictness: Record<ResumeStrictness, string> = {
+  own_facts: 'Own facts', loose: 'Loose', none: 'None', strict: 'Strict'
+}
 
 export default function NewRunScreen() {
   const invoke = useInvoke()
   const [jobDescription, setJobDescription] = useState('')
   const [applyUrl, setApplyUrl] = useState('')
+  const [graduationOverride, setGraduationOverride] = useState(true)
   const [overrides, setOptions] = useState<Partial<Options>>({})
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const settings = useIpcQuery('settings:get')
 
-  const loaded = settings.data as Settings | undefined
-  const defaults: Options = loaded ? {
-    jobTitleRule: loaded.resume.job_title_rule ?? 'off',
-    projectsToShow: loaded.resume.projects_to_show ?? 3,
-    maxRounds: loaded.debate.max_rounds ?? 4
-  } : DEFAULT_OPTIONS
-  const options = { ...defaults, ...overrides }
+  const loaded = settings.data
+  const options = {
+    jobTitleRule: overrides.jobTitleRule ?? loaded?.resume.job_title_rule,
+    projectsToShow: overrides.projectsToShow ?? loaded?.resume.projects_to_show
+  }
 
-  const canAnalyze = jobDescription.trim().length > 0 && !submitting
+  const canAnalyze = loaded && jobDescription.trim().length > 0 && !submitting
 
   const analyze = async (): Promise<void> => {
     if (!canAnalyze) return
@@ -42,9 +44,12 @@ export default function NewRunScreen() {
         jobDescription: jobDescription.trim(),
         ...(applyUrl.trim() ? { applyUrl: applyUrl.trim() } : {}),
         options: {
-          jobTitleRule: options.jobTitleRule,
-          projectsToShow: Number(options.projectsToShow),
-          maxRounds: Number(options.maxRounds)
+          ...overrides,
+          graduationOverride: {
+            enabled: graduationOverride,
+            value: loaded.resume.graduation_override,
+            source: loaded.resume.graduation_override ? 'user' : 'profile'
+          }
         }
       })
       navigate(`run/${encodeURIComponent(state.id)}`)
@@ -63,7 +68,7 @@ export default function NewRunScreen() {
         <div className="min-w-0 flex-1">
           <h1 className="text-[29px] font-semibold tracking-tight">New Run</h1>
           <p className="mt-1 text-sm text-muted">
-            Paste a job description. The app scores your base resume like an ATS, then Claude drafts and Codex reviews until they agree.
+            Paste a job description. The app scores your base resume like an ATS, then your models take turns rewriting until they agree.
           </p>
         </div>
         <button type="button" onClick={() => void analyze()} disabled={!canAnalyze}
@@ -94,30 +99,34 @@ export default function NewRunScreen() {
         <Card>
           <CardSection>
             <h2 className="mb-3 text-sm font-semibold">Options</h2>
-            <div className="grid gap-4 sm:grid-cols-3">
+            {loaded && <p className="mb-3 text-xs text-muted">
+              Drafter {adapters[loaded.roles.drafter]} · Reviewer {adapters[loaded.roles.reviewer]} · {strictness[loaded.resume.strictness ?? 'own_facts']} strictness
+            </p>}
+            {settings.error && <p role="alert" className="mb-3 text-sm text-bad">{settings.error}</p>}
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="job-title-rule" className="mb-2 block text-xs font-medium text-muted">Job title rule</label>
                 <select id="job-title-rule"
-                  value={options.jobTitleRule}
+                  value={options.jobTitleRule ?? ''} disabled={!loaded}
                   onChange={(event) => setOptions((previous) => ({ ...previous, jobTitleRule: event.target.value as RunOptions['jobTitleRule'] }))}
                   className="h-9 w-full rounded-md border border-border bg-subtle px-2.5 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent">
+                  {!loaded && <option value="">{settings.loading ? 'Loading…' : 'Unavailable'}</option>}
                   <option value="off">Off</option>
                   <option value="summary_line">Summary line</option>
                 </select>
               </div>
               <div>
                 <label htmlFor="projects-to-show" className="mb-2 block text-xs font-medium text-muted">Projects to show</label>
-                <input id="projects-to-show" type="number" min={0} max={12} value={options.projectsToShow}
+                <input id="projects-to-show" type="number" min={0} max={12} value={options.projectsToShow ?? ''} disabled={!loaded}
                   onChange={(event) => setOptions((previous) => ({ ...previous, projectsToShow: Number(event.target.value) }))}
                   className="h-9 w-full rounded-md border border-border bg-subtle px-2.5 text-sm tabular-nums text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent" />
               </div>
-              <div>
-                <label htmlFor="max-rounds" className="mb-2 block text-xs font-medium text-muted">Max rounds</label>
-                <input id="max-rounds" type="number" min={1} max={8} value={options.maxRounds}
-                  onChange={(event) => setOptions((previous) => ({ ...previous, maxRounds: Number(event.target.value) }))}
-                  className="h-9 w-full rounded-md border border-border bg-subtle px-2.5 text-sm tabular-nums text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent" />
-              </div>
             </div>
+          </CardSection>
+          <CardSection>
+            <h2 className="text-sm font-semibold">Graduation date for this run</h2>
+            <GraduationOverrideOption enabled={graduationOverride} onChange={setGraduationOverride} pending />
+            <div className="mt-1"><GraduationOverrideHelp /></div>
           </CardSection>
         </Card>
 

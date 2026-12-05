@@ -38,24 +38,31 @@ export async function findWhisperExecutable(configured: string, bundled?: string
   return await findExecutable(configured) ?? await findExecutable(bundled ?? 'whisper-cli')
 }
 
-/** Resolve the Windows native executable referenced by the Claude Code npm shim. */
-export async function resolveClaudeExecutable(
-  command: string, options: ExecutableOptions = {}
+/** Resolve the Windows native executable referenced by an npm shim. */
+async function resolveNativeExecutable(
+  command: string, name: string, npmPackage: string, options: ExecutableOptions
 ): Promise<string | null> {
   const executable = await findExecutable(command, options)
   const platform = options.platform ?? process.platform
   if (!executable || platform !== 'win32' || /\.exe$/i.test(executable)) return executable
 
-  if (!/\.(?:cmd|bat)$/i.test(executable)) {
-    throw new Error('Point Claude at claude.exe or its npm .cmd shim.')
-  }
+  const native = name.toLowerCase() + '.exe'
+  if (!/\.(?:cmd|bat)$/i.test(executable)) throw new Error(`Point ${name} at ${native} or its npm .cmd shim.`)
   const content = await readFile(executable, 'utf8')
   const match = /"(?:(?:%dp0%|%~dp0)[\\/]?)?([^"%\r\n]+\.exe)"[ \t]+%\*/i.exec(content)
-  if (match && basename(match[1]).toLowerCase() === 'claude.exe') {
+  if (match && basename(match[1]).toLowerCase() === native) {
     const target = resolve(dirname(executable), match[1])
     if (await accessible(target, platform)) return target
   }
-  const standard = join(dirname(executable), 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe')
+  const standard = join(dirname(executable), 'node_modules', npmPackage, 'bin', native)
   if (await accessible(standard, platform)) return standard
-  throw new Error('Claude npm shim found, but its native claude.exe could not be resolved.')
+  throw new Error(`${name} npm shim found, but its native ${native} could not be resolved.`)
+}
+
+export function resolveClaudeExecutable(command: string, options: ExecutableOptions = {}): Promise<string | null> {
+  return resolveNativeExecutable(command, 'Claude', '@anthropic-ai/claude-code', options)
+}
+
+export function resolveOpencodeExecutable(command: string, options: ExecutableOptions = {}): Promise<string | null> {
+  return resolveNativeExecutable(command, 'OpenCode', '@opencode/cli', options)
 }

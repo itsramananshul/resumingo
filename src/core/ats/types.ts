@@ -11,6 +11,7 @@ import type {
 import type { PdfText } from '../pdf'
 import type { LayoutCheck } from '../pdf/layout'
 import type { LintViolation } from '../lint'
+import type { AppliedGraduationOverride, RunRequirement } from '../../shared/run'
 
 /** A single hard skill keyword after deterministic matching against the resume. */
 export interface KeywordResult {
@@ -24,11 +25,12 @@ export interface KeywordResult {
   occurrences?: number
 }
 
-/** A knockout style requirement the app can never "fix" on the resume. */
+/** A knockout style requirement in the posting. */
 export interface EligibilityFlag {
   requirement: string
   meets: 'yes' | 'no' | 'unknown'
   note: string
+  overridden?: true
 }
 
 /** One skill cluster from the posting, plus whether the resume evidences it. */
@@ -71,6 +73,8 @@ export interface DeterministicInput {
   lintResult?: LintViolation[]
   layout?: LayoutCheck
   knobs?: Readonly<Record<string, number>>
+  graduationOverride?: AppliedGraduationOverride
+  requirements?: RunRequirement[]
 }
 
 /** A report check after merging deterministic results with the evaluator model. */
@@ -80,7 +84,9 @@ export interface ScoredCheck extends DeterministicCheck {
 
 /** The schema shaped report plus the score and per check metadata. */
 export interface ScoredReport extends AtsReport {
+  addedAtRequest?: string[]
   checks: ScoredCheck[]
+  eligibility: EligibilityFlag[]
   /** Weighted average of non blocking checks, or null when a blocking check fails. */
   score: number | null
   blocked: boolean

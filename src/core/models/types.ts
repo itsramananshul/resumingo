@@ -2,14 +2,22 @@
 // Do not change these signatures without coordinating: proposals, import, notes, chat, ATS and the
 // pipeline all depend on them.
 
+import type { AdapterName } from '../../shared/types'
+export type { AdapterName }
+
 export type SchemaName =
   | 'job_description'
   | 'ats_report'
   | 'resume_body'
   | 'review'
   | 'revision'
+  | 'rewrite'
+  | 'tailoring_strategy'
+  | 'job_research'
   | 'page_fit'
+  | 'page_fit_rewrite'
   | 'resume_import'
+  | 'template_parameters'
   | 'fact_proposals'
   | 'assistant_turn'
 
@@ -34,17 +42,20 @@ export type PromptId =
   | '07_import_resume'
   | '08_brain_dump'
   | '09_assistant'
-
-export type AdapterName = 'claude' | 'codex'
+  | '10_page_fit_verifier'
+  | '10_template_from_pdf'
+  | '11_tailoring_strategy'
+  | '12_job_research'
 
 export interface ModelRunOptions {
   /** Working directory for the CLI (a run folder or the workspace). The CLI is read only. */
   cwd: string
   /** Default 6 minutes; the assistant role uses 3 minutes. */
   timeoutMs?: number
+  researchOnline?: boolean
   /** Aborting kills the whole process tree within 2 seconds. */
   signal?: AbortSignal
-  /** Live progress lines (codex stderr, status messages). */
+  /** Live progress lines (CLI stderr and status messages). */
   onLog?: (line: string, stream: 'stdout' | 'stderr' | 'status') => void
   /** Where to write <label>.prompt.md, <label>.raw.txt, <label>.json for this call. */
   logDir?: string
@@ -71,6 +82,7 @@ export interface ModelAdapter {
 /** Maps roles to adapters from settings.roles, fills prompt templates, and runs them. */
 export interface ModelService {
   adapterFor(role: Role): ModelAdapter
+  canResearch?(role: Role): Promise<boolean>
   /**
    * Fills package/prompts/<promptId>.md with vars ({{NAME}} placeholders), appends the optional
    * app appendix, and runs it on the adapter mapped to role.
@@ -87,9 +99,10 @@ export class ModelCallError extends Error {
   constructor(
     message: string,
     readonly kind: 'timeout' | 'cancelled' | 'exit' | 'invalid_output' | 'spawn',
-    readonly raw?: string
+    readonly raw?: string,
+    options?: ErrorOptions
   ) {
-    super(message)
+    super(message, options)
     this.name = 'ModelCallError'
   }
 }

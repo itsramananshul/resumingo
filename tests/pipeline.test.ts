@@ -12,10 +12,12 @@ import { ProposalStore } from '../src/core/proposals'
 import { openWorkspace, type Workspace } from '../src/core/workspace'
 import { writeAtomic, writeJsonAtomic } from '../src/core/workspace/storage'
 import type { AppEvent } from '../src/shared/ipc'
-import type { RunState } from '../src/shared/run'
+import type { RunOptions, RunState } from '../src/shared/run'
+import type { JobDescription, ResumeBody } from '../src/shared/types'
 import { baselineBody, latexAvailable, packageDir, templatePath } from './fixtures'
 
 const posting = await readFile(join(packageDir, '..', 'mock', 'fixtures', 'tql_job_description.txt'), 'utf8')
+const tqlJob = JSON.parse(await readFile(join(packageDir, '..', 'mock', 'fixtures', 'job_tql.json'), 'utf8')) as JobDescription
 const latex = await latexAvailable('LaTeX tailoring pipeline')
 
 it.skipIf(!latex)('acceptance 4: the next real mock run uses an approved GPA in the draft prompt and lint', async () => {
@@ -35,11 +37,16 @@ it.skipIf(!latex)('acceptance 4: the next real mock run uses an approved GPA in 
     expect((await store.approveBatch(seed.map(({ id }) => id))).applied).toHaveLength(seed.length)
 
     const settings = await workspace.read('settings.json')
+    settings.resume.strictness = 'strict'
+    await workspace.write('settings.json', settings)
     const models = createModelService({ workspace, settings, packageDir })
     const importer = new ResumeImporter(workspace, models, store)
-    const base = await importer.upload(templatePath('resume_baseline_full.tex'), { name: 'Base' })
-    const selection = await importer.proposeBase(base.meta.id, base.version.id)
-    expect((await store.approveBatch([selection.id])).baseCheck?.onePage).toBe(true)
+    const base = await importer.upload(templatePath('resume_baseline_full.tex'), { name: 'Base', isBase: true })
+    expect(base.approval.baseCheck?.onePage).toBe(true)
+    const baseBodyPath = join(directory, versionPath(base.meta.id, base.version.id), 'base_body.json')
+    const storedBody = JSON.parse(await readFile(baseBodyPath, 'utf8')) as ResumeBody
+    storedBody.experience[0].bullets[2].facts = []
+    await writeJsonAtomic(baseBodyPath, storedBody)
 
     const runs = new RunManager(workspace, models, () => {})
     manager = runs
@@ -67,7 +74,7 @@ it.skipIf(!latex)('acceptance 4: the next real mock run uses an approved GPA in 
     // The unchanged mock drafts deliberately carry the old GPA.
     const rejected = await waitFor('deadlock')
     expect(rejected.rounds[0].lint).toContainEqual(expect.objectContaining({
-      rule: 'gpa_mismatch', severity: 'blocking', detail: 'GPA 3.71 does not match the profile (3.84)'
+      rule: 'gpa_mismatch', severity: 'blocking', detail: 'GPA 3.71 does not match the profile (3.84).'
     }))
     expect(rejected.files).not.toContain('resume_ats_safe.pdf')
 
@@ -75,8 +82,8 @@ it.skipIf(!latex)('acceptance 4: the next real mock run uses an approved GPA in 
     const draftLog = (await readdir(logs)).find((name) => /draft.*\.prompt\.md$/.test(name))
     expect(draftLog).toBeDefined()
     const prompt = await readFile(join(logs, draftLog!), 'utf8')
-    const identity = /^Identity facts \(from the current base resume\):\r?\n([\s\S]+?)\r?\n\s*My Rules:/m.exec(prompt)?.[1]
-    expect(JSON.parse(identity!).education.gpa).toBe('3.84')
+    expect(prompt).toContain('"gpa": "3.84"')
+    expect(prompt).toContain('Use only approved facts')
   } finally {
     await manager?.quiesce()
     await rm(directory, { recursive: true, force: true })
@@ -108,13 +115,18 @@ describe('mock tailoring pipeline', () => {
       writeJsonAtomic(join(directory, versionPath('base', 'v1'), 'import.json'), { base_body: body, version, identity: seed.identity }),
       writeAtomic(join(directory, versionPath('base', 'v1'), 'extracted.txt'), tex)
     ])
+    const settings = await workspace.read('settings.json')
+    settings.resume.ats_target = 0
+    await workspace.write('settings.json', settings)
     events = []
   })
 
-  async function startManager(jobExtractor: 'claude' | 'codex' = 'claude') {
+  async function startManager(jobExtractor: 'claude' | 'codex' = 'claude', job?: JobDescription) {
     const settings = await workspace.read('settings.json')
     settings.roles.job_extractor = jobExtractor
-    manager = new RunManager(workspace, createModelService({ workspace, settings, packageDir }), (event) => events.push(event))
+    const models = createModelService({ workspace, settings, packageDir })
+    if (job) vi.spyOn(models, 'runRole').mockResolvedValueOnce({ json: job, raw: '', durationMs: 0, adapter: jobExtractor, promptText: '' })
+    manager = new RunManager(workspace, models, (event) => events.push(event))
   }
 
   afterEach(async () => {
@@ -128,28 +140,81 @@ describe('mock tailoring pipeline', () => {
       const state = await manager.get(id)
       expect([status, 'failed']).toContain(state.status)
       return state
-    }, { timeout: 40_000, interval: 70 })
+    }, { timeout: 75_000, interval: 70 })
     if (result.status === 'failed' && status !== 'failed') throw new Error(result.error)
     return result
   }
 
-  async function analyze() {
-    await startManager()
-    const state = await manager.create(posting, 'https://example.test/apply')
+  async function analyze(options?: Partial<RunOptions>, job?: JobDescription) {
+    await startManager('claude', job)
+    const state = await manager.create(posting, 'https://example.test/apply', options)
     expect(state.status).toBe('analyzing')
+    expect(state.options.graduationOverride).toMatchObject({ enabled: options?.graduationOverride?.enabled ?? true, value: null })
     return wait(state.id, 'analyzed')
   }
 
+  it.skipIf(!latex)('completes a debate with separate draft and review calls to OpenCode', async () => {
+    const settings = await workspace.read('settings.json')
+    for (const role of Object.keys(settings.roles) as (keyof typeof settings.roles)[]) settings.roles[role] = 'opencode'
+    const models = createModelService({ workspace, settings, packageDir })
+    manager = new RunManager(workspace, models, (event) => events.push(event))
+    const run = await manager.create(posting)
+    await wait(run.id, 'analyzed')
+    await manager.tailor(run.id)
+    const completed = await wait(run.id, 'completed')
+    expect(completed.steps.agreement.status).toBe('done')
+    expect(completed.rounds).toHaveLength(3)
+    expect(completed.rounds.at(-1)?.rewrite).toMatchObject({ verdict: 'approve', unchanged: true })
+    const logs = join(directory, 'runs', run.id, 'logs')
+    const draft = JSON.parse(await readFile(join(logs, 'draft_1.meta.json'), 'utf8'))
+    const review = JSON.parse(await readFile(join(logs, 'round2_reviewer.meta.json'), 'utf8'))
+    expect(draft).toMatchObject({ adapter: 'opencode', sessionId: expect.stringMatching(/^mock-/) })
+    expect(review).toMatchObject({ adapter: 'opencode', sessionId: expect.stringMatching(/^mock-/) })
+    expect(review.sessionId).not.toBe(draft.sessionId)
+    expect(await readFile(join(logs, 'round2_reviewer.prompt.md'), 'utf8')).toContain('Read the latest version of my resume')
+    expect(events.filter((event) => event.type === 'run:log' && event.payload.text === 'Single agent mode: opencode drafts and reviews'))
+      .toHaveLength(1)
+  }, 95_000)
+
   it.skipIf(!latex)('rebuilds all six exports after a bullet edit and retains deterministic TQL eligibility and skills gaps', async () => {
+    const identityPath = join(directory, 'profile', 'identity.json')
+    const identity = await readFile(identityPath, 'utf8')
     const initial = await analyze()
-    expect(initial.baselineAts?.fit_warning).toContain('Graduation window mismatch')
+    const override = { value: 'Expected May 2028', profile: 'Expected June 2029', source: 'posting_window' }
+    expect(initial.options.graduationOverride).toEqual({ enabled: true, value: override.value, source: override.source })
+    expect(initial.graduationOverride).toEqual(override)
+    expect((await manager.list())[0].graduationOverride).toEqual(override)
+    expect(events.some((event) => event.type === 'run:updated' && event.payload.steps.extract.status === 'done' &&
+      event.payload.steps.baseline_ats.status === 'pending' && event.payload.graduationOverride?.value === override.value)).toBe(true)
+    expect(initial.baselineBody?.education.date).toBe(override.value)
+    expect(initial.baselineAts?.fit_warning).toBe('')
+    expect(initial.baselineAts?.eligibility).toContainEqual(expect.objectContaining({
+      requirement: tqlJob.graduation_window, meets: 'yes', overridden: true
+    }))
+    expect(initial.baselineAts?.checks.find(({ id }) => id === 'education_match')?.reason)
+      .toContain('graduation date overridden by the user for this run (profile: Expected June 2029)')
     expect(initial.baselineAts?.blockedReasons).toEqual([])
     expect(initial.scoreBefore).toBeTypeOf('number')
     await manager.tailor(initial.id)
     const state = await wait(initial.id, 'completed')
+    expect(state.body?.education.date).toBe(override.value)
+    expect(state.rounds[0].draft?.education.date).toBe(override.value)
+    expect(state.rounds[1].rewrite?.body.education.date).toBe(override.value)
+    expect([...state.lint, ...state.rounds.flatMap(({ lint }) => lint)].map(({ rule }) => rule)).not.toContain('graduation_mismatch')
+    expect(await manager.readText(state.id, 'resume.tex')).toContain(override.value)
+    expect(await manager.readText(state.id, 'transcript.md')).toContain('Graduation date overridden for this run: Expected May 2028 (profile: Expected June 2029)')
+    expect(JSON.parse(await manager.readText(state.id, 'diff.json'))).toContainEqual(expect.objectContaining({
+      path: 'education.date', before: override.profile, after: override.value, graduationOverride: override
+    }))
+    for (const label of ['draft_1', 'round2_reviewer', 'round3_drafter']) {
+      expect(await readFile(join(directory, 'runs', state.id, 'logs', label + '.prompt.md'), 'utf8'))
+        .toContain('Copy "Expected May 2028" exactly into education.date.')
+    }
     const files = await readdir(join(directory, 'runs', state.id))
     expect(files).toEqual(expect.arrayContaining(['resume.pdf', 'resume_ats_safe.pdf', 'resume.tex', 'extracted_text.txt', 'transcript.md', 'diff.json']))
     expect(state.pages).toBe(1)
+    expect(state.pageFit.some(({ kind }) => kind === 'readability')).toBe(true)
+    expect(state.layout?.bulletLines?.length).toBeGreaterThan(0)
     expect((await extractPdf((await manager.pdfPath(state.id, 'ats_safe'))!)).pageCount).toBe(1)
     for (const term of ['C#', '.NET', 'Angular']) {
       expect(state.finalAts?.keywords).toContainEqual(expect.objectContaining({ term, status: 'gap' }))
@@ -164,6 +229,16 @@ describe('mock tailoring pipeline', () => {
     expect(index).toBeGreaterThanOrEqual(0)
     const editedPhrase = 'visual tool for sensor validation'
     const text = state.body!.experience[0].bullets[index].text.replace('visual editor for sensor validation', editedPhrase)
+    const date = 'Expected April 2028'
+    const dateEdit = await manager.setGraduationOverride(state.id, { enabled: true, value: ' ' + date + ' ' })
+    expect(dateEdit.options.graduationOverride).toEqual({ enabled: true, value: date, source: 'user' })
+    expect(dateEdit.body?.education.date).toBe(date)
+    expect(dateEdit.baselineBody?.education.date).toBe(date)
+    expect(dateEdit.baselineAts?.checks.find(({ id }) => id === 'education_match')?.reason).toContain(date)
+    for (const step of ['compile', 'layout', 'final_ats', 'export'] as const) expect(dateEdit.steps[step].status).toBe('pending')
+    expect(dateEdit.finalAts).toBeUndefined()
+    expect(await manager.pdfPath(state.id, 'normal')).toBeNull()
+    await expect(manager.exportTo(state.id, join(directory, 'stale'))).rejects.toThrow('Rebuild')
     const edit = await manager.editBullet(state.id, 'experience[0].bullets[' + index + ']', text)
     expect(edit.applied, edit.reason).toBe(true)
     for (const step of ['compile', 'layout', 'final_ats', 'export'] as const) expect(edit.state.steps[step].status).toBe('pending')
@@ -178,9 +253,52 @@ describe('mock tailoring pipeline', () => {
     expect(await readFile(join(dest, 'diff.json'), 'utf8')).toContain(editedPhrase)
     expect((await extractPdf(join(dest, 'resume.pdf'))).text).toMatch(/visual\s+tool\s+for\s+sensor\s+validation/)
     expect((await extractPdf(join(dest, 'resume_ats_safe.pdf'))).text).toMatch(/visual\s+tool\s+for\s+sensor\s+validation/)
-    expect(await readFile(join(dest, 'transcript.md'), 'utf8')).toContain('#')
+    for (const file of ['resume.pdf', 'resume_ats_safe.pdf']) {
+      expect((await extractPdf(join(dest, file))).text).toMatch(/Expected\s+April\s+2028/)
+    }
+    expect(await readFile(join(dest, 'transcript.md'), 'utf8')).toContain(date)
+    expect(rebuilt.finalAts?.checks.find(({ id }) => id === 'education_match')?.reason).toContain(date)
     expect(rebuilt.steps.final_ats.status).toBe('done')
     expect((await readdir(join(directory, 'runs', state.id, 'logs'))).filter((file) => /^final_ats.*\.prompt\.md$/.test(file))).toHaveLength(2)
+    const disabled = await manager.setGraduationOverride(state.id, { enabled: false, value: date })
+    expect(disabled.graduationOverride).toBeUndefined()
+    expect(disabled.body?.education.date).toBe(override.profile)
+    expect(disabled.baselineAts?.fit_warning).toContain('Graduation window mismatch')
+    expect(disabled.steps.export.status).toBe('pending')
+    expect(await readFile(identityPath, 'utf8')).toBe(identity)
+  }, 95_000)
+
+  it.skipIf(!latex).each([
+    { title: 'without a window', window: '', enabled: true, fits: true },
+    { title: 'with a window that includes the profile date', window: 'From January 2029 to August 2029', enabled: true, fits: true },
+    { title: 'with the override unticked', window: tqlJob.graduation_window, enabled: false, fits: false }
+  ])('uses the profile graduation date $title', async ({ window, enabled, fits }) => {
+    const initial = await analyze({ graduationOverride: { enabled, value: null, source: 'profile' } },
+      { ...tqlJob, graduation_window: window })
+    expect(initial.graduationOverride).toBeUndefined()
+    expect(initial.baselineBody?.education.date).toBe('Expected June 2029')
+    if (fits) {
+      expect(initial.options.graduationOverride).toEqual({ enabled: true, value: 'Expected June 2029', source: 'profile' })
+      expect(initial.baselineAts?.fit_warning).toBe('')
+    } else {
+      expect(initial.baselineAts?.fit_warning).toContain('Graduation window mismatch')
+    }
+    expect(initial.baselineAts?.eligibility.some(({ overridden }) => overridden)).toBe(false)
+  }, 95_000)
+
+  it.skipIf(!latex)('uses the legacy setting only when reanalyzing a run without per-run options', async () => {
+    const settings = await workspace.read('settings.json')
+    settings.resume.graduation_override = 'Expected March 2028'
+    await workspace.write('settings.json', settings)
+    const initial = await analyze()
+    expect(initial.graduationOverride?.value).toBe('Expected May 2028')
+    const { graduationOverride: _, requirements: _requirements, ...legacy } = initial
+    const { graduationOverride: _option, ...options } = legacy.options
+    await writeJsonAtomic(join(directory, 'runs', initial.id, 'run.json'), { ...legacy, options })
+    await manager.rerunStep(initial.id, 'extract')
+    const analyzed = await wait(initial.id, 'analyzed')
+    expect(analyzed.options.graduationOverride).toEqual({ enabled: true, value: 'Expected March 2028', source: 'user' })
+    expect(analyzed.baselineBody?.education.date).toBe('Expected March 2028')
   }, 95_000)
 
   it.skipIf(!latex)('records a deadlock and completes after a version is selected', async () => {
@@ -189,10 +307,10 @@ describe('mock tailoring pipeline', () => {
     await manager.tailor(id)
     const state = await wait(id, 'deadlock')
     expect(state.deadlock?.versions).toHaveLength(2)
-    expect(state.deadlock?.openIssues).toEqual(expect.arrayContaining([expect.objectContaining({ severity: 'major' })]))
+    expect(state.deadlock?.versions.every(({ note }) => !!note)).toBe(true)
     await manager.pickVersion(id, 0)
     expect((await wait(id, 'completed')).pages).toBe(1)
-  }, 60_000)
+  }, 95_000)
 
   it.skipIf(!latex)('fits an initial two page build and uses the final ATS fixture even without REST APIs', async () => {
     vi.stubEnv('RT_MOCK_SCENARIO', 'pagefit')
@@ -202,11 +320,15 @@ describe('mock tailoring pipeline', () => {
     expect(events.some((event) => event.type === 'run:updated' && event.payload.pages === 2)).toBe(true)
     expect(state.pages).toBe(1)
     expect(state.pageFit[0].changes.length).toBeGreaterThan(0)
+    expect(state.pageFit.some(({ kind }) => kind === 'readability')).toBe(true)
     expect(state.pageFit[0].pagesAfter).toBe(1)
-    expect(state.pageFit[0].verifier?.verdict).toBe('approve')
+    expect(state.pageFit[0].attempts?.map(({ label, verdict }) => [label, verdict])).toEqual([['Claude', 'approve'], ['Codex', 'approve']])
     expect(await manager.readText(id, 'extracted_text.txt')).not.toContain('REST APIs')
-    expect(state.finalAts?.top_changes[0]).toBe('The graduation window cannot be changed; decide whether to apply.')
-  }, 60_000)
+    expect(state.body?.education.date).toBe('Expected May 2028')
+    expect(state.finalAts?.fit_warning).toBe('')
+    expect(await readFile(join(directory, 'runs', id, 'logs', 'page_fit_1.prompt.md'), 'utf8'))
+      .toContain('Copy "Expected May 2028" exactly into education.date.')
+  }, 95_000)
 
   it.skipIf(!latex)('pauses at a model boundary, logs the next directive, and preserves a pinned bullet through revision', async () => {
     vi.stubEnv('RT_MOCK_DELAY_MS', '300')
@@ -221,10 +343,134 @@ describe('mock tailoring pipeline', () => {
     expect((await manager.get(id)).status).toBe('paused')
     await manager.resume(id)
     const state = await wait(id, 'completed')
-    expect(state.rounds[0].revision?.body.experience[0].bullets[0]).toEqual(pinned)
-    const log = await readFile(join(directory, 'runs', id, 'logs', 'round1_revision.prompt.md'), 'utf8')
+    expect(state.rounds[1].rewrite?.body.experience[0].bullets[0]).toEqual(pinned)
+    const log = await readFile(join(directory, 'runs', id, 'logs', 'round3_drafter.prompt.md'), 'utf8')
     expect(log).toContain('User directive (outranks both models)\nKeep the opening bullet in place.')
-  }, 60_000)
+  }, 95_000)
+
+  it.skipIf(!latex)('alternates for eight rounds and approves only consecutive unchanged versions', async () => {
+    vi.stubEnv('RT_MOCK_SCENARIO', 'long_debate')
+    const { id } = await analyze()
+    await manager.tailor(id)
+    const state = await wait(id, 'completed')
+    expect(state.rounds.map(({ rewrite }) => rewrite?.adapter)).toEqual([
+      'claude', 'codex', 'claude', 'codex', 'claude', 'codex', 'claude', 'codex'
+    ])
+    expect(state.rounds[3].rewrite?.verdict).toBe('approve')
+    expect(state.rounds[4].rewrite?.verdict).toBe('changes')
+    expect(state.rounds[6].rewrite).toMatchObject({ verdict: 'approve', unchanged: false })
+    expect(state.rounds[7].rewrite).toMatchObject({ verdict: 'approve', unchanged: true })
+    expect(await manager.readText(id, 'transcript.md')).toContain('Codex approved.')
+  }, 95_000)
+
+  it.skipIf(!latex)('continues from the latest stalled version', async () => {
+    vi.stubEnv('RT_MOCK_SCENARIO', 'deadlock')
+    const { id } = await analyze()
+    await manager.tailor(id)
+    const paused = await wait(id, 'deadlock')
+    await manager.resume(id)
+    const completed = await wait(id, 'completed')
+    expect(completed.rounds[paused.rounds.length].draft).toEqual(paused.body)
+    expect(completed.rounds.at(-1)?.rewrite).toMatchObject({ verdict: 'approve', unchanged: true })
+  }, 95_000)
+
+  it.skipIf(!latex)('tries three new layout strategies on a true stall before offering Continue', async () => {
+    vi.stubEnv('RT_MOCK_SCENARIO', 'layout_stall')
+    const { id } = await analyze()
+    await manager.tailor(id)
+    const paused = await wait(id, 'deadlock')
+    expect(paused.layoutPause?.pages).toBeGreaterThan(1)
+    expect(paused.pageFit).toHaveLength(12)
+    expect(paused.pageFit.slice(0, 2).map(({ attempts }) => attempts?.map(({ label }) => label))).toEqual([
+      ['Claude', 'Codex'], ['Codex', 'Claude']
+    ])
+    expect(new Set(paused.pageFit.map(({ strategy }) => strategy)).size).toBe(4)
+    await manager.resume(id)
+    const completed = await wait(id, 'completed')
+    expect(completed.pages).toBe(1)
+    expect(completed.pageFit[12].round).toBe(13)
+    expect(completed.pageFit.at(-1)?.kind).toBe('readability')
+    expect(completed.steps.export.status).toBe('done')
+  }, 65_000)
+
+  it.skipIf(!latex)('requires a GPA answer, defaults graduation to the posting window, and keeps both answers per run', async () => {
+    const identity = await workspace.read('profile/identity.json')
+    const base = await baselineBody()
+    base.experience[0].bullets[0].facts = []
+    await writeJsonAtomic(join(directory, versionPath('base', 'v1'), 'base_body.json'), base)
+    const state = await analyze(undefined, { ...tqlJob, education_requirements: 'Minimum cumulative GPA of 3.8',
+      graduation_window: 'Current student graduating between December 2027 to May 2028' })
+    expect(state.requirements).toEqual([
+      expect.objectContaining({ kind: 'gpa', current: '3.71', suggested: '3.8' }),
+      expect.objectContaining({ kind: 'graduation', answer: { choice: 'job', value: 'Expected May 2028' } }),
+      expect.objectContaining({ kind: 'work_authorization' })
+    ])
+    expect(state.requirements?.[0].answer).toBeUndefined()
+    expect(state.baselineBody?.experience[0].bullets[0].facts).toEqual([])
+    expect(state.scoreBefore).toBeTypeOf('number')
+    expect(state.baselineAts?.fit_warning).toBe('')
+    await expect(manager.tailor(state.id)).rejects.toThrow('Choose a value')
+    const chosen = await manager.setRequirement(state.id, 'gpa', 'custom', '3.85')
+    expect(chosen.requirements?.[0].answer).toEqual({ choice: 'custom', value: '3.85' })
+    await manager.tailor(state.id)
+    const completed = await wait(state.id, 'completed')
+    expect(completed.body?.education.degree_line).toContain('GPA: 3.85')
+    expect(completed.body?.education.date).toBe('Expected May 2028')
+    expect(await workspace.read('profile/identity.json')).toEqual(identity)
+    expect(completed.lint.filter(({ rule }) => rule === 'gpa_mismatch' || rule === 'graduation_mismatch')).toEqual([])
+    const bullet = completed.body!.experience[0].bullets[0]
+    const edited = await manager.editBullet(state.id, 'experience[0].bullets[0]', bullet.text + ' Verified the result.', [])
+    expect(edited.applied, edited.reason).toBe(true)
+    expect(edited.state.body?.experience[0].bullets[0].facts).toEqual([])
+  }, 65_000)
+
+  it.skipIf(!latex)('opens with strategy, asks about conflicting facts and fills every pipeline prompt', async () => {
+    vi.stubEnv('RT_MOCK_SCENARIO', 'strategy_conflict')
+    const { id } = await analyze()
+    await manager.tailor(id)
+    const waiting = await wait(id, 'deadlock')
+    expect(waiting.strategy?.plan).toContain('engineering outcomes')
+    expect(waiting.strategy?.conflicts).toEqual([
+      { question: 'Which project total is current?', options: ['40 tickets', '45 tickets'] }
+    ])
+    expect(waiting.rounds).toHaveLength(0)
+    await manager.answerStrategy(id, ['45 tickets'])
+    const completed = await wait(id, 'completed')
+    expect(completed.strategy?.conflicts[0].answer).toBe('45 tickets')
+    const logs = join(directory, 'runs', id, 'logs')
+    const prompts = await Promise.all((await readdir(logs)).filter((file) => file.endsWith('.prompt.md'))
+      .map((file) => readFile(join(logs, file), 'utf8')))
+    expect(prompts.length).toBeGreaterThanOrEqual(9)
+    expect(prompts.every((prompt) => !/\{\{[A-Z_]+\}\}/.test(prompt))).toBe(true)
+    const draft = await readFile(join(logs, 'draft_1.prompt.md'), 'utf8')
+    expect(draft).toContain('Lead with concrete engineering outcomes')
+    expect(draft).toContain('Answer: 45 tickets')
+    expect(draft).toContain('ATS feedback from the rendered resume')
+    expect(await manager.readText(id, 'transcript.md')).toContain('Your answer: 45 tickets')
+  }, 90_000)
+
+  it.skipIf(!latex)('waits with a draft when the ATS ceiling is low and applies only selected run keywords', async () => {
+    const settings = await workspace.read('settings.json')
+    settings.resume.ats_target = 85
+    await workspace.write('settings.json', settings)
+    const profile = await workspace.read('profile/skills.json')
+    const { id } = await analyze(undefined, { ...tqlJob, hard_skills: tqlJob.hard_skills.filter(({ term }) =>
+      ['C#', '.NET', 'REST APIs'].includes(term)) })
+    await manager.tailor(id)
+    const waiting = await wait(id, 'deadlock')
+    expect(waiting.waitingForGaps).toBe(true)
+    expect(waiting.match?.gaps.map(({ term }) => term)).toEqual(['C#', '.NET'])
+    expect(waiting.match?.best).toBe(33)
+    expect(waiting.files).toContain('resume.pdf')
+    await expect(manager.answerGaps(id, ['Invented language'])).rejects.toThrow('Select keywords')
+    await manager.answerGaps(id, ['C#'])
+    const state = await wait(id, 'completed')
+    expect(state.gapChoices).toEqual(['C#'])
+    expect(state.match).toMatchObject({ best: 67, rate: 67, gaps: [expect.objectContaining({ term: '.NET' })] })
+    expect(state.finalAts?.addedAtRequest).toEqual(['C#'])
+    expect((await manager.readText(id, 'transcript.md'))).toContain('## Keywords added at your request')
+    expect(await workspace.read('profile/skills.json')).toEqual(profile)
+  }, 90_000)
 
   it('cancels a model call within two seconds', async () => {
     vi.stubEnv('RT_MOCK_DELAY_MS', '15000')

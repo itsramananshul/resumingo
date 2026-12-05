@@ -2,15 +2,17 @@ import { readdir, stat } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { ChatStore } from '../core/chat'
 import { ResumeImporter, type BaseCheck } from '../core/import'
-import { readBaseSelection } from '../core/import/base'
+import { readBaseSelection, repairBaseTemplate } from '../core/import/base'
+import { ResumeTemplates } from '../core/import/templates'
 import { createModelService, type ModelService } from '../core/models'
 import { NotesStore } from '../core/notes'
-import { saveAppConfig, type AppConfig } from '../core/paths'
+import { prepareWorkspace, saveAppConfig, type AppConfig } from '../core/paths'
 import { RunManager } from '../core/pipeline'
-import { ProposalStore, type ApprovalResult } from '../core/proposals'
+import { ProposalStore, type ApprovalResult, type RunIntent } from '../core/proposals'
 import { resolveModelsDir } from '../core/speech'
 import { openWorkspace } from '../core/workspace'
 import { readJsonIfExists, writeJsonAtomic } from '../core/workspace/storage'
+import type { RunState } from '../shared/run'
 import type { AppEvent } from '../shared/ipc'
 import type { DoctorReport } from '../shared/types'
 
@@ -54,6 +56,30 @@ async function construct(directory: string, paths: ServicePaths, emit: (event: A
     for (const id of ids) if (id !== ignoreRunId) await runs.refresh(id)
   }
 
+  function continueRun(run: RunState, directive = false) {
+    if (run.status === 'paused') {
+      return directive && run.steps.agreement.status === 'done' ? runs.rerunStep(run.id, 'draft') : runs.resume(run.id)
+    }
+    if (run.status === 'deadlock') {
+      return run.waitingForGaps || run.strategy?.conflicts.some(({ answer }) => !answer) ? run : runs.resume(run.id)
+    }
+    if (run.status === 'analyzed') {
+      return run.requirements?.some(({ kind, answer }) => kind !== 'work_authorization' && !answer) ? run : runs.tailor(run.id)
+    }
+    if (run.status === 'tailoring' || run.status === 'analyzing') return run
+    return runs.rerunStep(run.id, run.baselineAts ? 'draft' : run.job ? 'baseline_ats' : 'extract')
+  }
+
+  async function executeRunIntent(intent: RunIntent) {
+    if (intent.type === 'start_run') return runs.create(intent.jobDescription, intent.applyUrl)
+    if (intent.type === 'rerun_step') return runs.rerunStep(intent.runId, intent.step)
+    if (intent.type === 'answer_gaps') return runs.answerGaps(intent.runId, intent.keywords)
+    if (intent.type === 'pause_run') return runs.pause(intent.runId)
+    if (intent.type === 'resume_run') return runs.resume(intent.runId)
+    if (intent.type === 'send_directive') return continueRun(await runs.directive(intent.runId, intent.text), true)
+    return continueRun(await runs.get(intent.runId))
+  }
+
   async function approved(result: ApprovalResult, ignoreRunId?: string): Promise<ApprovalResult> {
     if (result.baseCheck) await writeJsonAtomic(join(workspace.directory, 'resumes', 'last_base_check.json'), result.baseCheck)
     await refreshRuns(result.applied.flatMap((record) => record.appliedDiff?.paths ?? []), ignoreRunId)
@@ -62,12 +88,7 @@ async function construct(directory: string, paths: ServicePaths, emit: (event: A
     if (knobs.length) await runs.invalidateDefaultKnobs(knobs)
     for (const intent of result.intents) {
       try {
-        if (intent.type === 'start_run') await runs.create(intent.jobDescription, intent.applyUrl)
-        else {
-          const step = intent.step
-          if (step === 'extract' || step === 'baseline_ats' || step === 'draft' || step === 'review' || step === 'agreement' ||
-            step === 'compile' || step === 'layout' || step === 'final_ats' || step === 'export') await runs.rerunStep(intent.runId, step)
-        }
+        await executeRunIntent(intent)
       } catch (error) {
         result.warnings.push('The approved run action could not start: ' + (error instanceof Error ? error.message : String(error)))
       }
@@ -81,10 +102,18 @@ async function construct(directory: string, paths: ServicePaths, emit: (event: A
     await approved(result, runId)
   })
 
+  if (info.gitReady) {
+    const migrated = await proposals.migrateImports()
+    if (migrated.sha || migrated.baseCheck) await approved(migrated)
+    const repaired = await repairBaseTemplate(workspace)
+    if (repaired) await historyChanged(repaired)
+  }
+
+  const importer = new ResumeImporter(workspace, models, proposals)
   return {
-    workspace, info, models, modelsDir, proposals, runs, pendingChanged, approved, historyChanged, refreshRuns,
+    workspace, info, models, modelsDir, proposals, runs, pendingChanged, approved, historyChanged, refreshRuns, executeRunIntent,
     notes: new NotesStore(workspace, models, proposals), chat: new ChatStore(workspace, models, proposals),
-    importer: new ResumeImporter(workspace, models, proposals),
+    importer, templates: new ResumeTemplates(workspace, models, importer),
     lastBaseCheck: async () => {
       const [saved, base] = await Promise.all([
         readJsonIfExists<BaseCheck>(join(workspace.directory, 'resumes', 'last_base_check.json')), readBaseSelection(workspace)
@@ -137,3 +166,28 @@ export async function createServices(directory: string, paths: ServicePaths, con
 }
 
 export type MainServices = Awaited<ReturnType<typeof createServices>>
+
+export function deferServices(paths: ServicePaths, emit: (event: AppEvent) => void, workspace?: string) {
+  let active: MainServices | undefined
+  let opening: Promise<void> | undefined
+
+  function open(): Promise<void> {
+    if (active) return Promise.resolve()
+    opening ??= (async () => {
+      const { directory, config } = await prepareWorkspace(paths.userData, { workspace })
+      active = await createServices(directory, paths, config, emit)
+    })().finally(() => { opening = undefined })
+    return opening
+  }
+
+  function opened(): MainServices {
+    if (!active) throw new Error('The workspace has not opened.')
+    return active
+  }
+
+  const services: MainServices = {
+    paths, emit, get current() { return opened().current },
+    setPath: (path) => opened().setPath(path)
+  }
+  return { services, open, get current() { return active?.current } }
+}

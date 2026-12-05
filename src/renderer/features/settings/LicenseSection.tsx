@@ -3,6 +3,19 @@ import courierMascot from '../../../../docs/branding/round4/logos/png/01-resumin
 import { Button, Card, Spinner } from '../../components/ui'
 import { useIpcQuery } from '../../lib/api'
 import { Markdown } from '../chat/Markdown'
+import { LegalDocumentTabs } from '../legal/LegalDocumentTabs'
+
+function LegalSection() {
+  const { data, error, loading, refetch } = useIpcQuery('app:legal')
+  return <Card className="space-y-3 p-4 sm:p-5">
+    {loading ? <p role="status" className="flex items-center gap-2 text-sm text-muted"><Spinner /> Loading Privacy Policy and Terms…</p>
+      : data ? <LegalDocumentTabs documents={data} />
+      : <>
+        <p role="alert" className="break-words text-sm text-bad">{error || 'The Privacy Policy and Terms could not be loaded.'}</p>
+        <Button variant="outline" onClick={refetch}>Retry</Button>
+      </>}
+  </Card>
+}
 
 export function LicenseSection() {
   const { data, error, loading, refetch } = useIpcQuery('app:about')
@@ -32,6 +45,7 @@ export function LicenseSection() {
     <Card className="p-4 text-sm sm:p-5">
       <Markdown text={data.commercialMarkdown} headingLevel={2} />
     </Card>
+    <LegalSection />
     <Card className="space-y-3 p-4 sm:p-5">
       <h2 id="third-party-heading" className="font-semibold">Third-party notices</h2>
       <div className="overflow-x-auto">

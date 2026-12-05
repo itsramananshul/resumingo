@@ -4,11 +4,12 @@ import { Button, Card, Spinner, Tabs, TabsContent, TabsList, TabsTrigger, useToa
 import { errorMessage, useAppEvent, useInvoke } from '../../lib/api'
 import { navigate } from '../../lib/router'
 import type { IpcResponse, RulesData } from '../../../shared/ipc'
-import type { AtsChecks, KnobRange, ModelRole, Settings } from '../../../shared/types'
+import type { AtsChecks, KnobRange, ModelRole, ModelRoleChoice, ResumeStrictness, Settings } from '../../../shared/types'
 import { RuleEditor, TemplateViewer } from './RuleEditor'
 import { SettingField, type SaveSetting } from './SettingField'
 import { SeedFolderImport } from '../shell/SeedFolderImport'
 import { LicenseSection } from './LicenseSection'
+import { TemplatePicker } from './TemplatePicker'
 
 type SettingsData = Settings & { mock_mode?: boolean }
 const modelRoles: Record<ModelRole, string> = {
@@ -16,7 +17,15 @@ const modelRoles: Record<ModelRole, string> = {
   page_fitter: 'Page fitter', page_fit_verifier: 'Page fit reviewer', importer: 'Resume importer',
   note_extractor: 'Note extractor', assistant: 'Assistant'
 }
-const adapters = [{ value: 'claude', label: 'Claude Code' }, { value: 'codex', label: 'Codex' }]
+const adapters = [{ value: 'auto', label: 'Auto' }, { value: 'claude', label: 'Claude Code' },
+  { value: 'codex', label: 'Codex' }, { value: 'opencode', label: 'OpenCode' }]
+const modelPresets = [
+  { label: 'Claude + Codex', primary: 'claude', reviewer: 'codex' },
+  { label: 'Codex only', primary: 'codex' },
+  { label: 'Claude only', primary: 'claude' },
+  { label: 'OpenCode only', primary: 'opencode' },
+  { label: 'Auto (use what is available)', primary: 'auto' }
+] satisfies { label: string; primary: ModelRoleChoice; reviewer?: ModelRoleChoice }[]
 const models = [{ value: 'small.en', label: 'small.en' }, { value: 'base.en', label: 'base.en' }]
 const ranges = {
   line_spacing: 'Line spacing', bullet_gap_pt: 'Bullet gap (pt)', entry_gap_pt: 'Entry gap (pt)', section_spacing_pt: 'Section spacing (pt)'
@@ -61,6 +70,8 @@ export default function SettingsScreen({ showLicense }: { showLicense: boolean }
   const [zip, setZip] = useState<'import' | 'export'>()
   const [zipStatus, setZipStatus] = useState('')
   const [settingsTab, setSettingsTab] = useState('tools')
+  const [savingModelPreset, setSavingModelPreset] = useState('')
+  const [modelPresetError, setModelPresetError] = useState('')
   const tab = showLicense ? 'license' : settingsTab
   const request = useRef(0)
 
@@ -112,6 +123,14 @@ export default function SettingsScreen({ showLicense }: { showLicense: boolean }
     toast({ title: 'Saved to workspace history' })
   }
 
+  async function saveModelPreset(label: string, roles: Settings['roles']) {
+    setSavingModelPreset(label)
+    setModelPresetError('')
+    try { await save('settings.roles', JSON.stringify(roles), 'Set model roles to ' + label) }
+    catch (cause) { setModelPresetError(errorMessage(cause)) }
+    finally { setSavingModelPreset('') }
+  }
+
   async function saveMyRules(value: string) {
     if (!rules) return
     const previous = parseRules(rules.myRulesJson)
@@ -139,7 +158,7 @@ export default function SettingsScreen({ showLicense }: { showLicense: boolean }
     setError('')
     try {
       if (action === 'export') {
-        const dest = await invoke('dialog:saveFile', { title: 'Export workspace', defaultPath: 'ResumeTailor.zip' })
+        const dest = await invoke('dialog:saveFile', { title: 'Export workspace', defaultPath: 'Resumingo.zip' })
         if (!dest) return
         const result = await invoke('workspace:exportZip', { dest: /\.zip$/i.test(dest) ? dest : dest + '.zip' })
         setZipStatus('Exported to ' + result.path)
@@ -186,6 +205,7 @@ export default function SettingsScreen({ showLicense }: { showLicense: boolean }
           <div className={columns}>
             <SettingField label="Claude Code" target="settings.paths.claude" value={settings.paths.claude} save={save} />
             <SettingField label="Codex" target="settings.paths.codex" value={settings.paths.codex} save={save} />
+            <SettingField label="OpenCode" target="settings.paths.opencode" value={settings.paths.opencode} save={save} />
             <SettingField label="latexmk" target="settings.paths.latexmk" value={settings.paths.latexmk} save={save} />
             <SettingField label="pdfLaTeX" target="settings.paths.pdflatex" value={settings.paths.pdflatex} save={save} />
           </div>
@@ -194,15 +214,33 @@ export default function SettingsScreen({ showLicense }: { showLicense: boolean }
           <div className={columns}>
             <SettingField label="Claude model" target="settings.models.claude_model" value={settings.models.claude_model} placeholder="CLI default…" save={save} />
             <SettingField label="Codex model" target="settings.models.codex_model" value={settings.models.codex_model} placeholder="CLI default…" save={save} />
+            <SettingField label="OpenCode model" target="settings.models.opencode_model" value={settings.models.opencode_model} placeholder="CLI default…" save={save} />
             <SettingField label="Codex reasoning effort" target="settings.models.codex_reasoning_effort" value={settings.models.codex_reasoning_effort ?? 'medium'}
               choices={['none', 'minimal', 'low', 'medium', 'high', 'xhigh'].map((value) => ({ value, label: value }))} save={save} />
             <SettingField label="Mock mode" target="settings.mock_mode" value={settings.mock_mode ?? false} type="switch" save={save} />
           </div>
         </Section>
-        <Section title="Model roles"><div className={columns}>
-          {Object.entries(modelRoles).map(([role, label]) => <SettingField key={role} label={label} target={'settings.roles.' + role}
-            value={settings.roles[role as ModelRole]} choices={adapters} save={save} />)}
-        </div></Section>
+        <Section title="Model roles">
+          <SettingField label="Research the company and role during strategy" target="settings.models.research_online"
+            value={settings.models.research_online ?? true} type="switch" save={save} />
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Model role presets">
+            {modelPresets.map(({ label, primary, reviewer = primary }) => {
+              const roles = Object.fromEntries(Object.keys(settings.roles).map((role) => [
+                role, role === 'reviewer' || role === 'page_fit_verifier' ? reviewer : primary
+              ])) as Settings['roles']
+              const selected = (Object.keys(modelRoles) as ModelRole[]).every((role) => roles[role] === settings.roles[role])
+              return <Button key={label} size="sm" variant={selected ? 'default' : 'outline'} aria-pressed={selected}
+                disabled={!!savingModelPreset} onClick={() => { if (!selected) void saveModelPreset(label, roles) }}>
+                {savingModelPreset === label && <Spinner />} {label}
+              </Button>
+            })}
+          </div>
+          {modelPresetError && <p role="alert" className="break-words text-sm text-bad">{modelPresetError}</p>}
+          <fieldset className={columns + ' min-w-0 [&_select]:bg-canvas [&_select]:text-foreground'} disabled={!!savingModelPreset}>
+            {Object.entries(modelRoles).map(([role, label]) => <SettingField key={role} label={label} target={'settings.roles.' + role}
+              value={settings.roles[role as ModelRole]} choices={adapters} save={save} />)}
+          </fieldset>
+        </Section>
       </TabsContent>
       <TabsContent value="voice" forceMount className="space-y-4 data-[state=inactive]:hidden">
         <Section title="Voice input" action={<Button variant="outline" size="sm" onClick={() => void enumerate(true)}>Refresh microphone list</Button>}>
@@ -217,11 +255,18 @@ export default function SettingsScreen({ showLicense }: { showLicense: boolean }
         </Section>
       </TabsContent>
       <TabsContent value="layout" forceMount className="space-y-4 data-[state=inactive]:hidden">
-        <Section title="Debate"><div className={columns}>
-          <SettingField label="Maximum rounds" target="settings.debate.max_rounds" value={settings.debate.max_rounds} type="number" min={1} step={1} save={save} />
-          <SettingField label="Stop condition" target="settings.debate.stop_when" value={settings.debate.stop_when} save={save} />
-          <SettingField label="Deadlock action" target="settings.debate.on_deadlock" value={settings.debate.on_deadlock} save={save} />
-        </div></Section>
+        <Section title="Tailoring">
+          <SettingField label="ATS match target (%)" target="settings.resume.ats_target"
+            value={settings.resume.ats_target ?? 85} min={0} max={100} step={1} type="number" save={save} />
+          <StrictnessField value={settings.resume.strictness ?? 'own_facts'} save={save} />
+          <details className="rounded-md border border-border p-3">
+            <summary className="min-h-6 cursor-pointer text-sm font-medium">Advanced</summary>
+            <div className="mt-3">
+              <SettingField label="Pause if 3 rounds in a row change almost nothing" target="settings.debate.pause_on_stall"
+                value={settings.debate.pause_on_stall ?? true} type="switch" save={save} />
+            </div>
+          </details>
+        </Section>
         <Section title="Layout knob limits">
           {Object.entries(ranges).map(([key, label]) => <Knob key={key} path={key} label={label}
             range={settings.layout_knobs[key as keyof typeof ranges]} save={save} />)}
@@ -253,7 +298,14 @@ export default function SettingsScreen({ showLicense }: { showLicense: boolean }
         <RuleEditor title="Style rules" language="markdown" value={rules.styleRules} save={(value) => save('style_rules.md', value, 'Edit style rules')} />
       </TabsContent>
       <TabsContent value="workspace" forceMount className="space-y-4 data-[state=inactive]:hidden">
+        <Section title="Template">
+          <TemplatePicker trigger={<Button variant="outline">Choose or customize template</Button>} />
+        </Section>
         <TemplateViewer key={template.tex} {...template} />
+        <Section title="Template QR code">
+          <SettingField label="QR code link" target="template.qr_code_link" value={template.qrCodeLink}
+            placeholder="https://…" save={save} serialize={(url) => JSON.stringify({ url })} />
+        </Section>
         <Section title="Seed profile">
           <p className="text-sm text-muted">Choose a folder containing seed_profile.md, skills_inventory.md and identity.json.</p>
           <SeedFolderImport />
@@ -284,5 +336,39 @@ function Knob({ path, label, range, save }: { path: string; label: string; range
         label={({ min: 'Minimum', default: 'Default', max: 'Maximum' })[key]} target={'settings.layout_knobs.' + path + '.' + key}
         value={range[key]} type="number" save={save} />)}
     </div>
+  </fieldset>
+}
+
+const strictnessOptions: { value: ResumeStrictness; label: string; description: string }[] = [
+  { value: 'own_facts', label: 'Your own stuff counts (default)',
+    description: 'Use your resumes, profile, notes and chat. Reword, sell, combine and reorder freely. Employers, titles, degrees, schools and numbers must come from your material.' },
+  { value: 'loose', label: 'Loose',
+    description: 'Also allow reasonable inferences, implied skills, rounding and totals. Employers, titles, degrees and schools must come from your material.' },
+  { value: 'none', label: 'No restrictions',
+    description: 'Skip fact checks. You check everything before sending.' },
+  { value: 'strict', label: 'Strict',
+    description: 'Use approved facts only, cite fact IDs, keep skills in the inventory and pass all lint rules.' }
+]
+
+function StrictnessField({ value, save }: { value: ResumeStrictness; save: SaveSetting }) {
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  async function select(choice: ResumeStrictness) {
+    setSaving(true)
+    setError('')
+    try { await save('settings.resume.strictness', JSON.stringify(choice), 'Set resume strictness') }
+    catch (cause) { setError(errorMessage(cause)) }
+    finally { setSaving(false) }
+  }
+  return <fieldset disabled={saving} className="space-y-1">
+    <legend className="mb-1 text-sm font-medium">Fact checking {saving && <Spinner />}</legend>
+    {strictnessOptions.map(({ value: choice, label, description }) => (
+      <label key={choice} className="flex min-h-8 cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-subtle">
+        <input className="mt-1 accent-accent focus-visible:outline-accent" type="radio" name="resume-strictness" value={choice}
+          checked={value === choice} onChange={() => void select(choice)} />
+        <span><strong>{label}.</strong> <span className="text-muted">{description}</span></span>
+      </label>
+    ))}
+    {error && <p role="alert" className="text-sm text-bad">{error}</p>}
   </fieldset>
 }

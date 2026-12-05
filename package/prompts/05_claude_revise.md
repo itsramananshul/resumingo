@@ -1,49 +1,37 @@
-You wrote the draft below. A second reviewer (Codex) raised issues. Respond to each issue honestly and produce a revised body.
+Take another pass at my latest resume for this job. Make any changes that would make this employer more likely to interview me. Keep it to one page and follow my rules. Show what I built, how I did it, and what changed. Put the outcome before the architecture. Match ownership verbs to my actual contribution, keep the qualifiers that make results defensible, and use short, scannable bullets without em dashes. Pick distinct examples that fit the job. Compare the last two versions. Flag strong evidence that disappeared and restore it if there is room.
 
-For each issue:
-- accepted: you made the change.
-- partially_accepted: you made part of it; explain what and why.
-- rejected: you disagree; give a specific reason (for example it would require a fact not in the approved profile, it would break a style rule, or it would push the page past one page). Do not reject an honesty or locked fact issue unless the reviewer is factually wrong about the approved profile, and then quote the fact ID.
+Return the full resume body, a verdict of "approve" if you would send this version as is or "changes" if it needs work, and one paragraph explaining what you changed and why or why you approved. When approving the current version, return its body unchanged. Fact IDs can be recorded in the facts arrays.
 
-The same hard rules as your first draft apply. Keep everything the reviewer did not raise unchanged unless a change is required to fix a raised issue.
+The previous model said
+{{PREVIOUS_NOTE}}
 
-Set verdict to "approve" if you believe the revised body is ready; otherwise "changes_requested" with what still worries you in the responses.
+Earlier version
+{{EARLIER_BODY_JSON}}
 
-Round: {{ROUND}}
-
-Reviewer issues:
-{{REVIEW_JSON}}
-
-Your current draft:
-{{DRAFT_BODY_JSON}}
-
-Deterministic lint results:
+Checks to address
 {{LINT_JSON}}
 
-Job requirements:
+{{STRICTNESS_RULE}}
+
+My rules
+{{MY_RULES}}
+
+Run preferences
+{{RUN_PREFERENCES}}
+
+Strategy
+{{DRAFT_PLAN}}
+
+ATS feedback from the rendered resume
+{{ATS_FEEDBACK}}
+
+Job
 {{JOB_JSON}}
 
-Approved profile (facts with IDs):
-<<<PROFILE
-{{PROFILE_FACTS}}
-PROFILE>>>
+Current resume
+{{DRAFT_BODY_JSON}}
 
-Identity facts (from the current base resume):
-{{IDENTITY_JSON}}
+My material
+{{TAILORING_MATERIAL}}
 
-My Rules:
-<<<RULES
-{{MY_RULES}}
-RULES>>>
-
-Skills inventory:
-<<<SKILLS
-{{SKILLS_INVENTORY}}
-SKILLS>>>
-
-Style rules:
-<<<STYLE
-{{STYLE_RULES}}
-STYLE>>>
-
-Output only JSON matching the Revision schema.
+Round: {{ROUND}}

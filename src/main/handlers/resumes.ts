@@ -32,23 +32,22 @@ export function resumeHandlers(services: MainServices): Pick<Handlers, Extract<k
       progress('Reading the resume.')
       const result = await current.importer.upload(filePath, { resumeId, name, isBase, signal: current.lifetime.signal,
         onLog: (message) => progress(message) })
-      progress('Resume import is ready for review.', result.meta.id)
-      await current.pendingChanged()
+      await current.approved(result.approval)
+      progress('Resume imported.', result.meta.id)
       return result
     },
-    'resumes:proposeBase': async ({ id, version }) => {
+    'resumes:setBase': async ({ id, version }) => {
       const current = services.current
-      const result = await current.importer.proposeBase(id, version)
-      await current.pendingChanged()
-      return result
+      return current.approved(await current.importer.setBase(id, version))
     },
+    'resumes:dismissQuestions': ({ id, version }) => services.current.importer.dismissQuestions(id, version),
     'resumes:answer': async ({ id, version, question, answer }) => {
       const current = services.current
       const onLog = (message: string) => services.emit({ type: 'import:progress', payload: { resumeId: id, message } })
       onLog('Reviewing your answer.')
       const result = await current.importer.answer(id, version, question, answer, { signal: current.lifetime.signal, onLog })
-      await current.pendingChanged()
-      onLog('Resume import is ready for review.')
+      await current.approved(result.approval)
+      onLog('Resume updated.')
       return result
     },
     'resumes:rename': ({ id, name }) => {

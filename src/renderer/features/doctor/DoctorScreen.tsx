@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Activity, Check, Mic, RefreshCw, X } from 'lucide-react'
+import { Activity, Check, Mic, Minus, RefreshCw, X } from 'lucide-react'
 import { Badge, Button, Card, Spinner } from '../../components/ui'
 import { errorMessage, useInvoke } from '../../lib/api'
 import type { IpcResponse, SpeechStatus } from '../../../shared/ipc'
@@ -14,6 +14,7 @@ export default function DoctorScreen({ doctor }: { doctor: ReturnType<typeof use
   const [speechError, setSpeechError] = useState('')
   const [setup, setSetup] = useState(false)
   const passing = doctor.checks.filter(({ ok }) => ok).length
+  const attention = doctor.checks.filter(({ ok, optional }) => !ok && !optional).length
 
   useEffect(() => {
     let active = true
@@ -47,22 +48,25 @@ export default function DoctorScreen({ doctor }: { doctor: ReturnType<typeof use
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
         <h2 className="flex items-center gap-2 text-sm font-semibold"><Activity size={16} className="text-accent" aria-hidden /> Environment checks</h2>
         <p role="status" className="text-xs tabular-nums text-muted">
-          {doctor.busy ? 'Running checks…' : passing + ' passed · ' + (doctor.checks.length - passing) + ' need attention'}
+          {doctor.busy ? 'Running checks…' : passing + ' passed · ' + attention + ' need attention'}
         </p>
       </div>
       {doctor.error && <p role="alert" className="break-words p-4 text-sm text-bad">{doctor.error}</p>}
       <ul className="divide-y divide-border" aria-busy={doctor.busy}>
         {doctor.checks.map((check) => <li key={check.id} className="flex items-start gap-3 px-4 py-3">
-          <span className={'grid size-7 shrink-0 place-items-center rounded-full ' + (check.ok ? 'bg-good/10 text-good' : 'bg-bad/10 text-bad')}>
-            {check.ok ? <Check size={15} aria-hidden /> : <X size={15} aria-hidden />}
+          <span className={'grid size-7 shrink-0 place-items-center rounded-full ' +
+            (check.ok ? 'bg-good/10 text-good' : check.optional ? 'bg-subtle text-muted' : 'bg-bad/10 text-bad')}>
+            {check.ok ? <Check size={15} aria-hidden /> : check.optional ? <Minus size={15} aria-hidden /> : <X size={15} aria-hidden />}
           </span>
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center justify-between gap-1">
               <h3 className="text-sm font-semibold">{check.label}</h3>
-              <Badge variant={check.ok ? 'good' : 'bad'}>{check.ok ? 'Passed' : 'Needs attention'}</Badge>
+              <Badge variant={check.ok ? 'good' : check.optional ? 'secondary' : 'bad'}>
+                {check.ok ? 'Passed' : check.optional ? 'Optional' : 'Needs attention'}
+              </Badge>
             </div>
             <p className="break-words text-sm text-muted">{check.detail}</p>
-            {!check.ok && check.fixHint && <p className="break-words text-xs text-warn">{check.fixHint}</p>}
+            {!check.ok && !check.optional && check.fixHint && <p className="break-words text-xs text-warn">{check.fixHint}</p>}
           </div>
         </li>)}
       </ul>
@@ -72,7 +76,7 @@ export default function DoctorScreen({ doctor }: { doctor: ReturnType<typeof use
       <h2 className="text-sm font-semibold">Detected CLI flags</h2>
       <dl className="space-y-2 text-sm">
         {Object.entries(doctor.report.flags).map(([adapter, capability]) => <div key={adapter} className="grid gap-1">
-          <dt className="font-medium capitalize">{adapter}</dt>
+          <dt className="font-medium capitalize">{adapter === 'opencode' ? 'OpenCode' : adapter}</dt>
           <dd className="break-words text-muted">{Object.entries(capability.flags).filter(([, supported]) => supported).map(([flag]) => flag).join(', ') || 'No flags detected'}</dd>
         </div>)}
       </dl>

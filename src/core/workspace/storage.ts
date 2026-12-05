@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
 
 export async function readJson<T>(path: string): Promise<T> {
   return JSON.parse((await readFile(path, 'utf8')).replace(/^\uFEFF/, '')) as T
@@ -22,7 +23,18 @@ export async function writeAtomic(path: string, value: string | Uint8Array): Pro
   const temp = join(directory, '.' + randomUUID() + '.tmp')
   try {
     await writeFile(temp, value, { flag: 'wx' })
-    await rename(temp, path)
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        await rename(temp, path)
+        break
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code
+        // On Windows, a reader or a scanner can briefly prevent replacing an open file.
+        if (attempt === 5 || process.platform !== 'win32' ||
+          (code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY')) throw error
+        await wait(25 * 2 ** attempt)
+      }
+    }
   } finally {
     await rm(temp, { force: true })
   }

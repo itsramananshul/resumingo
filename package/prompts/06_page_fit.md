@@ -1,37 +1,32 @@
-The agreed resume body compiled, but the layout check failed. Fix it with the smallest possible changes.
+Fit my resume on one page. Use the layout report to shorten the right lines and fix awkward wraps. Keep the strongest details. If it already fits, keep it unless a small change fixes an awkward wrap. If wording alone is insufficient, suggest spacing or margin changes within the limits. Combine related bullets or cut the weakest detail if needed. Keep the font size fixed. Return the complete body, your changes, an "approve" or "changes" verdict, and a short note explaining the tradeoffs. Trim wrapped tails first and try adjusting line width before cutting a category. Merge bullets by which evidence survives. On a one-page draft, use the rendered line counts and whitespace to restore strong details where they cost no extra line or open up cramped line or section spacing.
 
-Problems found by the app:
-{{LAYOUT_PROBLEMS_JSON}}
-(Examples: "pages: 2, overflow about 4 lines"; "experience[0].bullets[1] last line holds 1 word"; "page 1 has 6 empty lines at the bottom".)
+{{STRICTNESS_RULE}}
 
-Rules, in priority order:
-1. Cut words, not facts. First remove filler and redundant phrases. Then shorten lists inside a bullet. Only then drop a lower priority fact, and list every fact you drop in removed_facts.
-2. Fix lines that end with one or two words by trimming that bullet a little, or by adding a short real detail from the approved profile if there is spare space.
-3. If there is spare space at the bottom, you may restore details from the approved profile that fit inside half empty last lines.
-4. Layout knobs may change only within these limits and only after word changes are exhausted: {{KNOB_LIMITS_JSON}}. Never reduce font size.
-5. All style rules and honesty rules still apply. Never drop a qualifier that keeps a number honest.
+My rules
+{{MY_RULES}}
 
-For every change, give location, before, after, and an estimate of lines saved.
+Run preferences
+{{RUN_PREFERENCES}}
 
-Current body:
+Job
+{{JOB_JSON}}
+
+Current resume
 {{DRAFT_BODY_JSON}}
 
-Approved profile (facts with IDs):
-<<<PROFILE
-{{PROFILE_FACTS}}
-PROFILE>>>
+My material
+{{TAILORING_MATERIAL}}
 
-Identity facts (from the current base resume):
-{{IDENTITY_JSON}}
+Round: {{ROUND}}
 
-My Rules:
-<<<RULES
-{{MY_RULES}}
-RULES>>>
+Earlier version
+{{EARLIER_BODY_JSON}}
 
-Style rules:
-<<<STYLE
-{{STYLE_RULES}}
-STYLE>>>
+ATS feedback from the rendered resume
+{{ATS_FEEDBACK}}
 
-Output only JSON matching the PageFit schema.
+Layout report
+{{LAYOUT_PROBLEMS_JSON}}
+
+Spacing and margin limits
+{{KNOB_LIMITS_JSON}}

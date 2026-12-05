@@ -1,4 +1,4 @@
-You are importing a resume supplied by the candidate. Compare it with their approved profile and propose changes supported by the resume. The candidate reviews each proposal before it can change the profile.
+You are importing a resume supplied by the candidate. Compare it with their profile and emit every change supported by the resume. The app applies these changes immediately.
 
 Do three things:
 
@@ -10,9 +10,9 @@ Do three things:
    - `add_fact` for anything on this resume that the profile does not have (a new job, project, number, award, skill use).
    - `update_fact` when this resume states something differently from the profile (for example a new GPA, a changed end date, an updated metric). Put the old text in before and the new text in after.
    - `update_identity` when GPA, graduation date, a title or dates differ from the current identity facts.
-   - `add_skill` for skills this resume shows that are not in the inventory, with the evidence fact.
+   - `add_skill` for every skill this resume shows that is absent from the inventory. Use skills.verified for demonstrated hard skills, skills.comfortable for familiarity, and skills.soft for soft skills. Include supporting fact IDs.
    - Never propose `archive_fact` just because something is missing from this resume. Resumes are often shortened for space. Only propose archiving if this resume clearly contradicts a fact.
-   - Every proposal cites the exact quote from this resume in fact.source.quote (source.type = "resume", source.ref = the file name).
+   - For fact changes, cite the exact quote from the resume in fact.source.quote (source.type = "resume", source.ref = the file name). Copy each new identity or skill value from the resume so the app can verify it.
    - If something is ambiguous (for example a number with no unit, or a title that might be informal), add a question instead of guessing.
 
 Also add warnings for anything that could not be parsed, and for text an ATS parser may read badly (for example icon glyphs in the header).

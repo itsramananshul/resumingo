@@ -5,6 +5,7 @@ import type { ChatMessage, Proposal, ProposalRecord } from '../../shared/types'
 import type { ModelRunOptions, ModelService } from '../models/types'
 import { buildPromptContext } from '../prompts'
 import { ProposalStore, proposalSchemaErrors, TARGET_FORMATS_APPENDIX, type ProposalInput } from '../proposals'
+import { isImmediateChatAction } from '../proposals/actions'
 import { containsQuote } from '../proposals/evidence'
 import { readJsonLines, safeId } from '../proposals/storage'
 import type { Workspace } from '../workspace'
@@ -20,6 +21,7 @@ interface ModelTurn {
 export interface ChatContext extends Pick<ModelRunOptions, 'signal' | 'onLog'> {
   currentScreen: string
   currentRun?: unknown
+  executeAction?: (proposal: ProposalInput, ref: string) => Promise<NonNullable<ChatMessage['actionResults']>[number]>
 }
 
 export interface ChatTurn {
@@ -54,6 +56,7 @@ function promptHistory(messages: ChatMessage[]): string {
 
 export class ChatStore {
   private readonly active = new Map<string, AbortController>()
+  private readonly undoing = new Set<string>()
 
   constructor(readonly workspace: Workspace, readonly models: ModelService,
     readonly proposals = new ProposalStore(workspace)) {}
@@ -62,8 +65,28 @@ export class ChatStore {
     return join(this.workspace.directory, 'chat', safeId(session) + '.jsonl')
   }
 
-  listMessages(session: string): Promise<ChatMessage[]> {
-    return readJsonLines<ChatMessage>(this.path(session))
+  async listMessages(session: string): Promise<ChatMessage[]> {
+    const messages = await readJsonLines<ChatMessage>(this.path(session))
+    return [...new Map(messages.map((message) => [message.id, message])).values()]
+  }
+
+  async undoAction(session: string, messageId: string, index: number,
+    apply: (result: NonNullable<ChatMessage['actionResults']>[number]) => Promise<void>): Promise<void> {
+    const file = this.path(session)
+    if (!Number.isSafeInteger(index) || index < 0) throw new Error('Select a chat action.')
+    const key = session.toLowerCase() + ':' + messageId + ':' + index
+    if (this.undoing.has(key)) throw new Error('This action is already being undone.')
+    this.undoing.add(key)
+    try {
+      const message = (await this.listMessages(session)).find(({ id, role }) => id === messageId && role === 'assistant')
+      const result = message?.actionResults?.[index]
+      if (!message || !result || result.undone) throw new Error('This action cannot be undone.')
+      await apply(result)
+      result.undone = true
+      await appendFile(file, JSON.stringify(message) + '\n')
+    } finally {
+      this.undoing.delete(key)
+    }
   }
 
   cancel(session: string): boolean {
@@ -105,17 +128,28 @@ export class ChatStore {
       signal.throwIfAborted()
       const candidates: ProposalInput[] = []
       const dropped: ChatTurn['dropped'] = []
+      const actionResults: NonNullable<ChatMessage['actionResults']> = []
       const evidence = [...previous, userMessage]
       for (const proposal of json.proposals) {
+        if (signal.aborted && actionResults.length) break
         const errors = await proposalSchemaErrors(proposal, this.workspace)
         const candidate = errors.length ? 'Invalid proposal schema. ' + errors.join(', ') : factEvidence(proposal, evidence)
         if (typeof candidate === 'string') dropped.push({ proposal: proposal ?? {}, reason: candidate })
-        else candidates.push(candidate)
+        else if (isImmediateChatAction(candidate)) {
+          signal.throwIfAborted()
+          try {
+            if (!context.executeAction) throw new Error('Run controls are unavailable in this chat.')
+            actionResults.push(await context.executeAction(candidate, userMessage.id))
+          } catch (error) {
+            actionResults.push({ message: error instanceof Error ? error.message : String(error) })
+          }
+        } else candidates.push(candidate)
       }
-      signal.throwIfAborted()
+      if (!actionResults.length) signal.throwIfAborted()
       const records = await this.proposals.addProposals({ type: 'chat', ref: userMessage.id }, candidates)
       const message: ChatMessage = { id: randomUUID(), role: 'assistant', input_mode: 'text', text: json.message,
-        ts: new Date().toISOString(), proposalIds: records.map(({ id }) => id), dropped }
+        ts: new Date().toISOString(), proposalIds: records.map(({ id }) => id), dropped,
+        ...(actionResults.length ? { actionResults } : {}) }
       await appendFile(file, JSON.stringify(message) + '\n')
       return { userMessage, message, proposals: records, needsClarification: json.needs_clarification, dropped }
     } finally {

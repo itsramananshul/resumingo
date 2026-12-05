@@ -1,6 +1,6 @@
 import { runStatusMeta } from './status'
 import { formatDate, scoreLabel } from '../../lib/format'
-import { useIpcQuery } from '../../lib/api'
+import { useAppEvent, useIpcQuery } from '../../lib/api'
 import { navigate } from '../../lib/router'
 import { useMemo, useState } from 'react'
 import { ArrowRight, List, Plus, Search } from 'lucide-react'
@@ -9,9 +9,16 @@ import { Badge, Card, EmptyState, Skeleton } from '../../components/ui'
 import { cn } from '../../lib/cn'
 
 export default function RunsScreen() {
-  const { data, loading, error } = useIpcQuery('runs:list')
+  const { data, loading, error, setData } = useIpcQuery('runs:list')
   const [query, setQuery] = useState('')
   const runs = data ?? []
+  useAppEvent('run:updated', ({ id, graduationOverride }) => {
+    setData((previous) => {
+      const run = previous?.find((item) => item.id === id)
+      if (!run || Boolean(run.graduationOverride) === Boolean(graduationOverride)) return previous
+      return previous?.map((item) => item.id === id ? { ...item, graduationOverride } : item)
+    })
+  })
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -108,7 +115,10 @@ function RunRow({ run }: { run: RunSummary }) {
           {scoreLabel(run.scoreAfter)}
         </span>
       </td>
-      <td className="px-4 py-3"><Badge variant="outline" className={cn("border-transparent", meta.text)}><span aria-hidden className={cn("size-1.5 rounded-full", meta.dot)} />{meta.label}</Badge></td>
+      <td className="px-4 py-3">
+        <Badge variant="outline" className={cn("border-transparent", meta.text)}><span aria-hidden className={cn("size-1.5 rounded-full", meta.dot)} />{meta.label}</Badge>
+        {run.graduationOverride && <Badge variant="outline" className="ml-1 border-warn/30 text-warn">Graduation overridden</Badge>}
+      </td>
       <td className="px-2 py-3 text-right text-muted">
         <ArrowRight size={15} aria-hidden="true" />
       </td>

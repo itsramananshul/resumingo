@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUp, Maximize2, MessageSquare, Mic, Minimize2, Plus, Square, X } from 'lucide-react'
-import { Button, EmptyState, Kbd, Progress, Spinner, Textarea } from '../../components/ui'
+import { Button, EmptyState, Kbd, Progress, Spinner, Textarea, useToast } from '../../components/ui'
 import { errorMessage, useAppEvent, useInvoke } from '../../lib/api'
 import { cn } from '../../lib/cn'
 import { navigate } from '../../lib/router'
@@ -22,6 +22,8 @@ export function ChatPanel({ visible, full, currentScreen, currentRunId, sourceSe
   onClose: () => void; onToggleFull: () => void; onRequestOpen: () => void
 }) {
   const invoke = useInvoke()
+  const toast = useToast()
+  const [undoneActions, setUndoneActions] = useState<string[]>([])
   const [session, setSession] = useState<string>(newSession)
   const [sessions, setSessions] = useState<ChatSessionInfo[]>([])
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -200,16 +202,7 @@ export function ChatPanel({ visible, full, currentScreen, currentRunId, sourceSe
     setMessages((previous) => [...previous, pending])
     updateDraft('')
     setVoiceDraft(false)
-    try {
-      const result = await invoke('chat:send', { session, text, inputMode, currentScreen, currentRunId })
-      if (sessionRef.current !== session || workingSession.current !== session) return
-      const message = { ...result.message, dropped: result.dropped ?? result.message.dropped }
-      setMessages((previous) => [...previous.filter(({ id }) => id !== pending.id), result.userMessage, message])
-      setProposals((previous) => ({ ...previous, ...Object.fromEntries(result.proposals.map((record) => [record.id, record])) }))
-      setClarifications((previous) => ({ ...previous, [result.message.id]: result.needsClarification }))
-    } catch (cause) {
-      if (sessionRef.current !== session || workingSession.current !== session) return
-      setError(errorMessage(cause))
+    async function restoreMessage() {
       const stored = await invoke('chat:messages', { session }).catch(() => undefined)
       if (workingSession.current !== session) return
       if (stored) setMessages(stored)
@@ -218,6 +211,22 @@ export function ChatPanel({ visible, full, currentScreen, currentRunId, sourceSe
         updateDraft(value)
         setVoiceDraft(inputMode === 'voice')
       }
+    }
+    try {
+      const result = await invoke('chat:send', { session, text, inputMode, currentScreen, currentRunId })
+      if (sessionRef.current !== session || workingSession.current !== session) return
+      if (result === null) {
+        await restoreMessage()
+        return
+      }
+      const message = { ...result.message, dropped: result.dropped ?? result.message.dropped }
+      setMessages((previous) => [...previous.filter(({ id }) => id !== pending.id), result.userMessage, message])
+      setProposals((previous) => ({ ...previous, ...Object.fromEntries(result.proposals.map((record) => [record.id, record])) }))
+      setClarifications((previous) => ({ ...previous, [result.message.id]: result.needsClarification }))
+    } catch (cause) {
+      if (sessionRef.current !== session || workingSession.current !== session) return
+      setError(errorMessage(cause))
+      await restoreMessage()
     } finally {
       if (workingSession.current === session) {
         workingSession.current = undefined
@@ -225,6 +234,19 @@ export function ChatPanel({ visible, full, currentScreen, currentRunId, sourceSe
         setStopping(false)
         requestSessions()
       }
+    }
+  }
+
+  async function undoChatAction(messageId: string, index: number) {
+    const key = messageId + ':' + index
+    if (undoneActions.includes(key)) return
+    setUndoneActions((previous) => [...previous, key])
+    try {
+      await invoke('chat:undoAction', { session, messageId, index })
+      toast({ title: 'Change undone' })
+    } catch (cause) {
+      setUndoneActions((previous) => previous.filter((item) => item !== key))
+      toast({ title: 'Could not undo the change', description: errorMessage(cause), variant: 'error' })
     }
   }
 
@@ -288,6 +310,13 @@ export function ChatPanel({ visible, full, currentScreen, currentRunId, sourceSe
           </header>
           {message.role === 'user' ? <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{message.text}</p> : <Markdown text={message.text} />}
           {clarifications[message.id]?.length > 0 && <ul className="list-disc space-y-1 pl-5 text-warn">{clarifications[message.id].map((question, i) => <li key={i}>{question}</li>)}</ul>}
+          {message.actionResults?.map(({ message: result, undo, undoSha, undone }, index) => (
+            <div key={index} className="mt-1 flex w-fit max-w-full flex-wrap items-center gap-x-2 rounded-md border border-border bg-subtle px-2 text-xs">
+              <span className="min-w-0 break-words py-1.5">{result}</span>
+              {(undo || undoSha) && !undone && !undoneActions.includes(message.id + ':' + index) &&
+                <Button size="sm" variant="ghost" onClick={() => void undoChatAction(message.id, index)}>Undo</Button>}
+            </div>
+          ))}
           {message.proposalIds.map((id) => proposals[id] && <ProposalCard key={id} proposal={proposals[id]} onChange={(next) => setProposals((previous) => ({ ...previous, [id]: next }))} />)}
           {message.dropped?.map(({ proposal, reason }, index) => <DroppedProposalCard key={index} proposal={proposal} reason={reason} />)}
         </article>)}

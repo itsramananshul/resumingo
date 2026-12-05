@@ -1,16 +1,19 @@
 import { stat, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { CliCapability, DoctorCheck, DoctorReport, ResumeBody, Settings } from '../../shared/types'
+import { modelAdapters, type AdapterName, type CliCapability, type DoctorCheck, type DoctorReport, type ResumeBody, type Settings } from '../../shared/types'
 import { compileLatex } from '../latex'
 import { latexEnvironment, latexInstallHint } from '../latex/environment'
+import { loadModelCli, modelCliCompatibility, modelCliLabels } from '../models/cli'
 import { extractPdf, normalizePdfText } from '../pdf'
 import { runCommand } from '../process'
 import { renderBody } from '../resume/render'
 import { assembleTemplate } from '../resume/template'
 import { loadDefaultSettings } from '../workspace/settings'
 import { readJson } from '../workspace/storage'
-import { findExecutable, findWhisperExecutable, resolveClaudeExecutable } from './executable'
+import { findExecutable, findWhisperExecutable } from './executable'
+
+export { detectFlags } from '../models/cli'
 
 export interface DoctorOptions {
   packageDir: string
@@ -46,11 +49,6 @@ async function probe(command: string | null, args: string[], env?: NodeJS.Proces
   }
 }
 
-export function detectFlags(help: string): Record<string, boolean> {
-  const switches = help.match(/(?<=^|[\s,([])--?[a-z][\w-]*(?=[\s,=\])<]|$)/gim) ?? []
-  return Object.fromEntries([...new Set(switches)].sort().map((flag) => [flag, true]))
-}
-
 function check(id: string, label: string, ok: boolean, detail: string, hint: string): DoctorCheck {
   return { id, label, ok, detail, fixHint: ok ? '' : hint }
 }
@@ -65,35 +63,26 @@ async function modelExists(path: string): Promise<boolean> {
   }
 }
 
-async function modelCli(
-  label: 'Claude' | 'Codex', command: string, mockDir?: string
-): Promise<{ capability: CliCapability; version: DoctorCheck; flags: DoctorCheck }> {
-  const id = label.toLowerCase()
-  const npmPackage = label === 'Claude' ? '@anthropic-ai/claude-code' : '@openai/codex'
+async function modelCli(id: AdapterName, options: DoctorOptions): Promise<{ capability: CliCapability; check: DoctorCheck }> {
+  const label = modelCliLabels[id]
+  const npmPackage = { claude: '@anthropic-ai/claude-code', codex: '@openai/codex', opencode: '@opencode/cli' }[id]
   const hint = 'Install ' + label + ' CLI with npm i -g ' + npmPackage +
     ' and make it available on PATH, or set the executable path in settings.json.'
-  const env: NodeJS.ProcessEnv = { ...process.env, DISABLE_TELEMETRY: '1', DISABLE_ERROR_REPORTING: '1' }
-  const prefix = mockDir ? [join(mockDir, id + '-mock.mjs')] : []
-  if (mockDir && process.versions.electron) env.ELECTRON_RUN_AS_NODE = '1'
-  let executable: string | null = null
-  let error = ''
+  let capability: CliCapability = { executable: null, flags: {} }
   try {
-    executable = mockDir ? process.execPath : label === 'Claude' ? await resolveClaudeExecutable(command, { env }) :
-      await findExecutable(command, { env })
-  } catch (cause) {
-    error = cause instanceof Error ? cause.message : String(cause)
-  }
-  const [version, help] = await Promise.all([
-    probe(executable, [...prefix, '--version'], env),
-    probe(executable, [...prefix, ...(label === 'Claude' ? ['--help'] : ['exec', '--help'])], env)
-  ])
-  const flags = help.ok ? detectFlags(help.text) : {}
-  const count = Object.keys(flags).length
-  return {
-    capability: { executable, flags },
-    version: check(id, label + ' CLI', version.ok, error || version.detail, hint),
-    flags: check(id + '_flags', label + ' CLI flags', count > 0,
-      count ? count + ' flags detected.' : error || (help.ok ? 'No flags detected.' : help.detail), hint)
+    const { executable, prefix, env, flags } = await loadModelCli(id, {
+      packageDir: options.packageDir, mockDir: options.mockDir,
+      settings: { ...options.settings, mock_mode: Boolean(options.mockDir) },
+      env: { DISABLE_TELEMETRY: '1', DISABLE_ERROR_REPORTING: '1' }
+    })
+    capability = { executable, flags }
+    const version = await probe(executable, [...prefix, '--version'], env)
+    const issue = modelCliCompatibility(id, flags)
+    const ok = version.ok && !issue
+    const detail = [version.detail, issue, ok && !prefix.length ? 'Sign-in status is unverified.' : undefined].filter(Boolean).join(' ')
+    return { capability, check: check(id, label + ' CLI', ok, detail, hint) }
+  } catch (error) {
+    return { capability, check: check(id, label + ' CLI', false, error instanceof Error ? error.message : String(error), hint) }
   }
 }
 
@@ -112,18 +101,15 @@ export async function runDoctor(options: DoctorOptions): Promise<DoctorReport> {
     : process.platform === 'linux'
       ? 'Install or build whisper.cpp and add whisper-cli to PATH or set its path in settings.json.'
       : 'Install whisper-cli or provide its executable path in settings.json.'
-  const [claude, codex, git, latexmk, pdflatex, whisper] = await Promise.all([
-    modelCli('Claude', settings.paths.claude, options.mockDir),
-    modelCli('Codex', settings.paths.codex, options.mockDir),
+  const [clis, git, latexmk, pdflatex, whisper] = await Promise.all([
+    Promise.all(modelAdapters.map((id) => modelCli(id, options))),
     probe(await findExecutable('git'), ['--version']),
     probe(await findExecutable(settings.paths.latexmk, { env }), ['-v'], env),
     probe(await findExecutable(settings.paths.pdflatex, { env }), ['--version'], env),
     findWhisperExecutable(settings.voice.whisper_cli, options.bundledWhisper)
   ])
-  publish(claude.version)
-  publish(claude.flags)
-  publish(codex.version)
-  publish(codex.flags)
+  const modelAvailable = clis.some(({ check }) => check.ok)
+  for (const { check } of clis) publish(!check.ok && modelAvailable ? { ...check, optional: true } : check)
   publish(check('git', 'Git', git.ok && !options.gitError, options.gitError || git.detail,
     (process.platform === 'darwin' && !git.ok ? 'Install Git with brew install git or xcode-select --install. ' : 'Make sure Git is available on PATH. ') +
     'Set your Git user.name and user.email and reopen the workspace to initialize history.'))
@@ -138,7 +124,7 @@ export async function runDoctor(options: DoctorOptions): Promise<DoctorReport> {
   publish(check('whisper_model', 'Speech model', speechModel,
     options.speechModel?.detail ?? (speechModel ? modelFile! : 'Model ' + model + ' is missing.'), 'Install a local speech model in Doctor.'))
 
-  const flags = { claude: claude.capability, codex: codex.capability }
+  const flags = Object.fromEntries(clis.map(({ check, capability }) => [check.id, capability])) as DoctorReport['flags']
   const compileHint = 'Check the LaTeX tools above and install the template packages in your TeX distribution.'
   if (!latexmk.ok || !pdflatex.ok) {
     publish(check('baseline_pages', 'Baseline compile', false, 'LaTeX tools are unavailable.', latexInstallHint))

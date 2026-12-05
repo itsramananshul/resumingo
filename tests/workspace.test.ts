@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mkdtemp, readFile, readdir, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { openWorkspace } from '../src/core/workspace'
@@ -7,6 +7,11 @@ import { runCommand } from '../src/core/process'
 import { writeAtomic, writeJsonAtomic } from '../src/core/workspace/storage'
 import { loadAppConfig, resolvePackageDir, resolveWorkspaceDir, saveAppConfig } from '../src/core/paths'
 import { packageDir } from './fixtures'
+
+vi.mock('node:fs/promises', async (load) => {
+  const actual = await load<typeof import('node:fs/promises')>()
+  return { ...actual, rename: vi.fn(actual.rename) }
+})
 
 let root: string
 let directory: string
@@ -24,6 +29,18 @@ async function git(...args: string[]): Promise<string> {
 }
 
 describe('workspace and Git history', () => {
+  it.runIf(process.platform === 'win32')('retries a Windows sharing violation without removing the destination first', async () => {
+    const path = join(directory, 'body.json')
+    await writeJsonAtomic(path, { text: 'original' })
+    vi.mocked(rename).mockImplementationOnce(async (_temp, destination) => {
+      expect(JSON.parse(await readFile(destination, 'utf8'))).toEqual({ text: 'original' })
+      throw Object.assign(new Error('The file is temporarily locked'), { code: 'EPERM' })
+    })
+    await writeJsonAtomic(path, { text: 'replacement' })
+    expect(JSON.parse(await readFile(path, 'utf8'))).toEqual({ text: 'replacement' })
+    expect(await readdir(directory)).toEqual(['body.json'])
+  })
+
   it('opens a workspace without importing profile candidates and merges settings on read', async () => {
     const { workspace } = await openWorkspace(directory, packageDir)
     expect(await workspace.read('profile/profile.json')).toEqual({ facts: [] })
@@ -59,7 +76,7 @@ describe('workspace and Git history', () => {
     await git('config', 'user.email', 'fixture@example.test')
     await workspace.git.init()
     const initial = (await workspace.git.log())[0]
-    expect(initial.message).toBe('Initialize Resume Tailor workspace')
+    expect(initial.message).toBe('Initialize Resumingo workspace')
     expect((await workspace.git.showCommit(initial.sha)).map(({ path }) => path).sort()).toEqual([
       'profile/bullet_library.json', 'profile/identity.json', 'profile/profile.json', 'profile/skills.json',
       'rules/ats_checks.json', 'rules/ats_rules.md', 'rules/my_rules.json', 'rules/my_rules.md',

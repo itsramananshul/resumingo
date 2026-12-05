@@ -4,6 +4,7 @@ import type { ResumeBody, ResumeBullet } from '../../shared/types'
 import { readBaseSelection, remapImportedBody, versionPath, type StoredResumeImport } from '../import/base'
 import { ProposalStore } from '../proposals'
 import { approvedSkillMatcher } from '../lint'
+import { applyRequirementAnswers } from './graduation'
 import { bodyBullets } from '../resume/body-paths'
 import type { Workspace } from '../workspace'
 import { readJson, readJsonIfExists } from '../workspace/storage'
@@ -20,6 +21,7 @@ export function bulletAt(body: ResumeBody, path: string): ResumeBullet | undefin
 
 export function withPins(candidate: ResumeBody, state: RunState, beforeCall?: ResumeBody): ResumeBody {
   const body = structuredClone(candidate)
+  applyRequirementAnswers(body, state)
   if (!state.body) return body
   const paths = new Set(state.pinned)
   if (beforeCall) {
@@ -61,33 +63,7 @@ export function withPins(candidate: ResumeBody, state: RunState, beforeCall?: Re
   return body
 }
 
-export function preserveUnreportedFacts(before: ResumeBody, candidate: ResumeBody, removed: Set<string>): ResumeBody {
-  const body = structuredClone(candidate)
-  const included = new Set([...(body.summary?.facts ?? []), ...bodyBullets(body).flatMap(({ facts }) => facts)])
-  const needed = ({ facts }: ResumeBullet) => facts.some((id) => !included.has(id) && !removed.has(id))
-  function restore(original: ResumeBullet[], revised: ResumeBullet[]): void {
-    for (const bullet of original.filter(needed)) {
-      const match = revised.findIndex(({ facts }) => facts.some((id) => bullet.facts.includes(id)))
-      if (match < 0) revised.push(structuredClone(bullet))
-      else revised[match] = structuredClone(bullet)
-    }
-  }
-  if (before.summary && needed(before.summary)) body.summary = structuredClone(before.summary)
-  restore(before.education.bullets, body.education.bullets)
-  for (const entry of before.experience) {
-    const revised = body.experience.find(({ org, title }) => org === entry.org && title === entry.title)
-    if (revised) restore(entry.bullets, revised.bullets)
-    else if (entry.bullets.some(needed)) body.experience.push(structuredClone(entry))
-  }
-  for (const entry of before.projects) {
-    const revised = body.projects.find(({ name }) => name === entry.name)
-    if (revised) restore(entry.bullets, revised.bullets)
-    else if (entry.bullets.some(needed)) body.projects.push(structuredClone(entry))
-  }
-  return body
-}
-
-export async function loadBaseline(workspace: Workspace, warnings: string[] = []): Promise<ResumeBody> {
+export async function loadBaseline(workspace: Workspace, warnings: string[] = [], strict = false): Promise<ResumeBody> {
   const [selection, identity, library, profile] = await Promise.all([
     readBaseSelection(workspace), workspace.read('profile/identity.json'), workspace.read('profile/bullet_library.json'),
     workspace.read('profile/profile.json')
@@ -122,13 +98,15 @@ export async function loadBaseline(workspace: Workspace, warnings: string[] = []
     warnings.push('Omitted base bullet at ' + where + ' because it has no active approved facts.')
     return false
   }
-  if (body.summary && !keep(body.summary, 'summary')) body.summary = null
+  if (strict && body.summary && !keep(body.summary, 'summary')) body.summary = null
   const prune = (entry: { bullets: ResumeBullet[] }, where: string) => {
     entry.bullets = entry.bullets.filter((bullet, index) => keep(bullet, where + '.bullets[' + index + ']'))
   }
-  prune(body.education, 'education')
-  body.experience.forEach((entry, index) => prune(entry, 'experience[' + index + ']'))
-  body.projects.forEach((entry, index) => prune(entry, 'projects[' + index + ']'))
+  if (strict) {
+    prune(body.education, 'education')
+    body.experience.forEach((entry, index) => prune(entry, 'experience[' + index + ']'))
+    body.projects.forEach((entry, index) => prune(entry, 'projects[' + index + ']'))
+  }
   if (!selection && !bodyBullets(body).length && !body.summary) {
     throw new Error('No approved bullets could be placed in the base template. Select an approved base resume.')
   }

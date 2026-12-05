@@ -1,10 +1,11 @@
+import { runCommand } from '../process'
 import { readFile, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import Ajv2020 from 'ajv/dist/2020'
 import type { ValidateFunction } from 'ajv'
 import type { CliCapability } from '../../shared/types'
 import { readJson, writeAtomic, writeJsonAtomic } from '../workspace/storage'
-import { loadModelCli, type ModelAdapterOptions, type ModelCli } from './cli'
+import { loadModelCli, modelCliCompatibility, type ModelAdapterOptions, type ModelCli } from './cli'
 import { runModelProcess } from './process'
 import { ModelCallError, type AdapterName, type ModelAdapter, type ModelResult, type ModelRunOptions, type SchemaName } from './types'
 
@@ -38,9 +39,28 @@ export interface DecodedOutput {
   cliError?: string
 }
 
+function defaultBulletFacts(payload: unknown): void {
+  if (!payload || typeof payload !== 'object' || !('body' in payload)) return
+  const body = payload.body
+  if (!body || typeof body !== 'object') return
+  const fields = body as Record<string, unknown>
+  const addFacts = (bullet: unknown) => {
+    if (bullet && typeof bullet === 'object' && !('facts' in bullet)) Object.assign(bullet, { facts: [] })
+  }
+  addFacts(fields.summary)
+  const entries = [fields.education,
+    ...(Array.isArray(fields.experience) ? fields.experience : []),
+    ...(Array.isArray(fields.projects) ? fields.projects : [])]
+  for (const entry of entries) {
+    if (entry && typeof entry === 'object' && Array.isArray(entry.bullets)) entry.bullets.forEach(addFacts)
+  }
+}
+
 export interface ModelInvocation {
   args: string[]
   structured: boolean
+  cwd?: string
+  env?: NodeJS.ProcessEnv
   outputPath?: string
   cleanup?: () => Promise<void>
   decode: (raw: string, stderr: string) => DecodedOutput
@@ -59,7 +79,7 @@ export function parseResponse(text: string, structured: boolean): DecodedOutput 
   }
 }
 
-function waitForCli(ready: Promise<ModelCli>, signal: AbortSignal): Promise<ModelCli> {
+export function waitForModel<T>(ready: Promise<T>, signal: AbortSignal): Promise<T> {
   signal.throwIfAborted()
   return new Promise((resolve, reject) => {
     const abort = (): void => reject(signal.reason)
@@ -79,9 +99,14 @@ async function finalMessage(path: string, signal: AbortSignal): Promise<string |
 
 export abstract class CliAdapter implements ModelAdapter {
   private readonly ready: Promise<ModelCli>
+  private researchCapability?: Promise<boolean>
 
   constructor(readonly name: AdapterName, protected readonly options: ModelAdapterOptions) {
-    this.ready = loadModelCli(name, options)
+    this.ready = loadModelCli(name, options).then((cli) => {
+      const issue = modelCliCompatibility(name, cli.flags)
+      if (issue) throw new ModelCallError(issue, 'spawn')
+      return cli
+    })
     // Startup probe failures are surfaced when capabilities or a model call are requested.
     void this.ready.catch(() => {})
   }
@@ -91,7 +116,21 @@ export abstract class CliAdapter implements ModelAdapter {
     return { executable, flags: { ...flags } }
   }
 
-  protected abstract invocation(cli: ModelCli, schema: OutputSchema): ModelInvocation | Promise<ModelInvocation>
+  canResearch(): Promise<boolean> {
+    return this.researchCapability ??= this.ready.then(async ({ executable, prefix, env, flags }) => {
+      if (this.name === 'claude') return Boolean(flags['--tools'] && flags['--strict-mcp-config'] && flags['--system-prompt'])
+      if (this.name === 'opencode') return Boolean(flags['--standalone'] && flags['--agent'])
+      if (this.name !== 'codex' || !flags['--disable'] || !flags['--ignore-user-config'] || !flags['--sandbox']) return false
+      const [help, features] = await Promise.all([
+        runCommand(executable, [...prefix, '--help'], { env, timeoutMs: 5000 }),
+        runCommand(executable, [...prefix, 'features', 'list'], { env, timeoutMs: 5000 })
+      ])
+      return help.code === 0 && /(?:^|\s)--search\b/m.test(help.stdout) && features.code === 0 &&
+        ['shell_tool', 'unified_exec'].every((flag) => new RegExp('^' + flag + '\\s', 'm').test(features.stdout))
+    }).catch(() => false)
+  }
+
+  protected abstract invocation(cli: ModelCli, schema: OutputSchema, researchOnline: boolean): ModelInvocation | Promise<ModelInvocation>
 
   async run<T = unknown>(originalPrompt: string, schemaName: SchemaName, options: ModelRunOptions): Promise<ModelResult<T>> {
     const started = performance.now()
@@ -112,12 +151,14 @@ export abstract class CliAdapter implements ModelAdapter {
 
     try {
       if (options.logDir && !validLabel) throw new ModelCallError('Invalid model log label.', 'spawn')
-      const [cli, schema] = await Promise.all([waitForCli(this.ready, signal), loadSchema(this.options.packageDir, schemaName)])
+      const [cli, schema] = await Promise.all([waitForModel(this.ready, signal), loadSchema(this.options.packageDir, schemaName)])
       signal.throwIfAborted()
-      invocation = await this.invocation(cli, schema)
+      const research = schemaName === 'job_research' && options.researchOnline === true && await this.canResearch()
+      invocation = await this.invocation(cli, schema, research)
       args = [...cli.prefix, ...invocation.args]
       const prompt = invocation.structured ? originalPrompt : `${originalPrompt}\n\n` +
-        'Do not use tools. Respond with exactly one fenced ```json block and no other text. Match this JSON Schema:\n' +
+        (research ? 'Use only public web research. ' : 'Do not use tools. ') +
+        'Respond with exactly one fenced ```json block and no other text. Match this JSON Schema:\n' +
         JSON.stringify(schema.definition)
 
       let retryIssue: string | undefined
@@ -126,15 +167,17 @@ export abstract class CliAdapter implements ModelAdapter {
         promptText = retryIssue === undefined ? prompt : `${prompt}\n\n` +
           'The previous response failed validation. Correct these errors and return the full response.\n' + retryIssue
         const result = await runModelProcess(cli, args, promptText, {
-          cwd: options.cwd, signal, onLog: this.name === 'codex' ? options.onLog : undefined
+          cwd: invocation.cwd ?? options.cwd, env: invocation.env, signal,
+          onLog: this.name === 'claude' ? undefined : options.onLog
         })
         exitCode = result.code
         raw = result.stdout
         sessionId = undefined
         signal.throwIfAborted()
         if (exitCode !== 0) {
+          const decoded = this.name === 'opencode' ? invocation.decode(raw, result.stderr) : undefined
           const detail = (result.stderr.trim() || raw.trim()).slice(0, 1000)
-          throw new ModelCallError(`Model CLI exited with code ${exitCode ?? 'unknown'}.${detail ? ' ' + detail : ''}`, 'exit', raw)
+          throw new ModelCallError(decoded?.cliError ?? `Model CLI exited with code ${exitCode ?? 'unknown'}.${detail ? ' ' + detail : ''}`, 'exit', raw)
         }
 
         const message = invocation.outputPath ? await finalMessage(invocation.outputPath, signal) : raw
@@ -144,6 +187,7 @@ export abstract class CliAdapter implements ModelAdapter {
         sessionId = decoded.sessionId
         if (decoded.cliError) throw new ModelCallError(decoded.cliError, 'exit', raw)
         const payload = decoded.json
+        if (schemaName === 'rewrite' || schemaName === 'page_fit_rewrite') defaultBulletFacts(payload)
         // Chat and notes validate each proposal separately so rejected entries can be shown to the user.
         const envelope = (schemaName === 'assistant_turn' || schemaName === 'fact_proposals') &&
           payload && typeof payload === 'object' && 'proposals' in payload && Array.isArray(payload.proposals)
@@ -168,7 +212,7 @@ export abstract class CliAdapter implements ModelAdapter {
         throw new ModelCallError('Model call timed out.', 'timeout', raw)
       }
       if (error instanceof ModelCallError) throw error
-      throw new ModelCallError(error instanceof Error ? error.message : String(error), 'spawn', raw)
+      throw new ModelCallError(error instanceof Error ? error.message : String(error), 'spawn', raw, { cause: error })
     } finally {
       try {
         durationMs ??= elapsed()

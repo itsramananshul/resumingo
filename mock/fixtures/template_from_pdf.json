@@ -1,0 +1,30 @@
+{
+  "paper": "letterpaper",
+  "margins": {
+    "left": 0.5,
+    "right": 0.5,
+    "top": 0.25,
+    "bottom": 0.3
+  },
+  "font": "times",
+  "body_size": 11,
+  "alignment": "center",
+  "name_size": 21,
+  "name_style": "small_caps",
+  "contact_rows": "source",
+  "contact_separator": "source",
+  "contact_size": 10,
+  "contact_gap": 1,
+  "contact_icons": true,
+  "underline_links": true,
+  "section_style": "bold",
+  "section_size": 13,
+  "section_rule": "black",
+  "entry_layout": "right_dates",
+  "bullet_style": "dot",
+  "line_spacing": 0.9,
+  "section_gap": 5,
+  "bullet_gap": 0,
+  "entry_gap": -4,
+  "footer_text": "Available for Co-op: Fall 2027"
+}

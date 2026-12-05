@@ -8,7 +8,7 @@ import { readJson, writeAtomic, writeJsonAtomic } from '../src/core/workspace/st
 import type { Workspace } from '../src/core/workspace'
 import type { Proposal, ProposedFact, Skills } from '../src/shared/types'
 import { baselineBody, packageDir, templatePath } from './fixtures'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import type { ModelResult, ModelService, PromptId, Role } from '../src/core/models/types'
 import { loadSeed } from '../src/core/import/seed'
@@ -105,6 +105,64 @@ async function runFixture(): Promise<{ run: string; file: string }> {
 }
 
 describe('proposal actions', () => {
+  it('accepts missing, null and empty text interchangeably for identity fields', async () => {
+    await writeJsonAtomic(join(workspace.directory, 'profile/identity.json'), {
+      roles: [], education: { school: null, degree: '' }
+    })
+    const inputs = [
+      proposal('update_identity', 'identity.name', '', 'Fixture User'),
+      proposal('update_identity', 'identity.education.school', '', 'Fixture School'),
+      proposal('update_identity', 'identity.education.degree', null, 'Fixture Degree'),
+      proposal('update_identity', 'identity.contact.email', '', 'fixture@example.test')
+    ]
+    for (const [index, input] of inputs.entries()) {
+      expect(await validate({ ...input, id: 'fixture-' + index }, workspace)).toEqual({ ok: true, reasons: [] })
+    }
+    await approve(...inputs)
+  })
+
+  it('refreshes stale edits without approving them and requires a fresh comparison at approval', async () => {
+    const [record] = await store.addProposals({ type: 'chat', ref: 'test' },
+      [proposal('update_identity', 'identity.name', 'First Name', 'New Name')])
+    const identity = await workspace.read('profile/identity.json')
+    await workspace.write('profile/identity.json', { ...identity, name: 'Current Name' })
+    expect(await validate(record, workspace)).toMatchObject({ ok: false, stale: true, current: 'Current Name' })
+    expect((await store.approveBatch([record.id])).applied).toEqual([])
+    expect(await store.listPending()).toMatchObject([{ id: record.id, status: 'stale' }])
+
+    const [refreshed] = await store.refresh([record.id])
+    expect(refreshed).toMatchObject({ status: 'pending', before: 'Current Name', after: 'New Name', refreshedAt: expect.any(String) })
+    expect((await workspace.read('profile/identity.json')).name).toBe('Current Name')
+    const events = (await readFile(join(workspace.directory, 'proposals/history.jsonl'), 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
+    expect(events.map(({ before }) => before)).toEqual(['First Name', 'First Name', 'Current Name'])
+
+    await workspace.write('profile/identity.json', { ...identity, name: 'CURRENT NAME' })
+    expect((await store.approveBatch([record.id])).rejectedAsInvalid).toMatchObject([{ stale: true }])
+    expect((await workspace.read('profile/identity.json')).name).toBe('CURRENT NAME')
+  })
+
+  it('marks an identical change as already applied and keeps it visible until dismissal', async () => {
+    const identity = await workspace.read('profile/identity.json')
+    await workspace.write('profile/identity.json', { ...identity, name: 'FIXTURE USER' })
+    const [record] = await store.addProposals({ type: 'chat', ref: 'test' },
+      [proposal('update_identity', 'identity.name', '', 'FIXTURE USER')])
+    expect(await store.refresh()).toMatchObject([{ id: record.id, status: 'already_applied', before: 'FIXTURE USER' }])
+    expect(await store.listPending()).toMatchObject([{ id: record.id }])
+    expect((await store.approveBatch([record.id])).applied).toEqual([])
+    expect(await store.dismiss(record.id)).toMatchObject({ status: 'already_applied', dismissedAt: expect.any(String) })
+    expect(await store.listPending()).toEqual([])
+  })
+
+  it('does not refresh a missing rule excerpt into an append or replace unrelated text', async () => {
+    const current = 'An unrelated rule.\n'
+    await workspace.writeText('rules/my_rules.md', current)
+    const [record] = await add(proposal('update_rule', 'my_rules.md', 'Missing excerpt', 'Replacement'))
+    expect(await validate(record, workspace)).toMatchObject({ stale: true, current, canRefresh: false })
+    expect(await store.refresh([record.id])).toEqual([])
+    expect((await store.approveBatch([record.id])).applied).toEqual([])
+    expect(await workspace.readText('rules/my_rules.md')).toBe(current)
+  })
+
   it('verifies proposal quotes against resolvable resume, note, chat and seed sources', async () => {
     const version = 'resumes/fixture/versions/v1'
     const trueQuote = 'Built a tool.'
@@ -176,25 +234,25 @@ describe('proposal actions', () => {
   it('adds a structured and plain skill', async () => {
     const skill = { skill: 'Fixture Skill', category: 'Dev', evidence: ['F1'] }
     await approve(proposal('add_skill', 'skills.verified', null, JSON.stringify(skill)),
-      proposal('add_skill', 'skills.never_claim', null, 'Restricted Skill'))
+      proposal('add_skill', 'skills.comfortable', null, 'Other Skill'))
     expect(await workspace.read('profile/skills.json')).toMatchObject({
-      verified: [skill], never_claim: ['Restricted Skill']
+      verified: [skill], comfortable: [{ skill: 'Other Skill', category: '', evidence: [] }]
     })
   })
 
   it('moves a skill without discarding its evidence', async () => {
     const skill = { skill: 'Fixture Skill', category: 'Dev', evidence: ['F1'] }
-    await workspace.write('profile/skills.json', { verified: [skill], comfortable: [], soft: [], never_claim: [] })
+    await workspace.write('profile/skills.json', { verified: [skill], comfortable: [], soft: [] })
     await approve(proposal('move_skill', 'skill:Fixture Skill', 'verified', 'comfortable'))
     expect(await workspace.read('profile/skills.json')).toMatchObject({ verified: [], comfortable: [skill] })
   })
 
   it('removes a skill by its exact name', async () => {
-    const skills: Skills = { verified: [], comfortable: [], soft: [], never_claim: ['Fixture Skill'] }
+    const skills: Skills = { verified: [], comfortable: [{ skill: 'Fixture Skill', category: '', evidence: [] }], soft: [] }
     await workspace.write('profile/skills.json', skills)
     await workspace.git.commit('Add removable skill fixture', ['profile/skills.json'])
-    await approve(proposal('remove_skill', 'skills.never_claim', 'Fixture Skill', null))
-    expect((await workspace.read('profile/skills.json')).never_claim).toEqual([])
+    await approve(proposal('remove_skill', 'skills.comfortable', 'Fixture Skill', null))
+    expect((await workspace.read('profile/skills.json')).comfortable).toEqual([])
   })
 
   it('updates a rule from JSON and replaces an exact markdown excerpt', async () => {
@@ -282,10 +340,8 @@ describe('proposal actions', () => {
 
   it('sets a base, compiles once, and undoes the versioned selection', async () => {
     const importer = new ResumeImporter(workspace, fakeModel('import_resume.json').models, store)
-    const { meta, baseProposal } = await importer.upload(templatePath('resume_baseline_full.tex'), { isBase: true })
-    expect((await importer.get(meta.id))?.is_base).toBe(false)
     const compile = vi.spyOn(latex, 'compileLatex')
-    const approved = await store.approveBatch([baseProposal!.id])
+    const { meta, approval: approved } = await importer.upload(templatePath('resume_baseline_full.tex'), { isBase: true })
     expect(approved.rejectedAsInvalid).toEqual([])
     expect(approved.baseCheck?.selection.id).toBe(meta.id)
     expect(compile).toHaveBeenCalledTimes(1)
@@ -330,9 +386,10 @@ describe('proposal history and validation', () => {
   })
 
   it('records edits, rejection reasons, clearing, and immediate manual approval', async () => {
-    const [first, second, third] = await add(proposal('update_identity', 'identity.name', null, 'First'),
+    const [first, second, third] = await store.addProposals({ type: 'chat', ref: 'test' }, [
+      proposal('update_identity', 'identity.name', null, 'First'),
       proposal('update_identity', 'identity.name', null, 'Second'),
-      proposal('update_identity', 'identity.name', null, 'Third'))
+      proposal('update_identity', 'identity.name', null, 'Third')])
     const edit = await store.editProposal(first.id, { after: 'Edited' })
     expect(edit?.after).toBe('Edited')
     await store.reject(second.id, 'Wrong source.')

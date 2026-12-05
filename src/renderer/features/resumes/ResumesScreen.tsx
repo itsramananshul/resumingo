@@ -7,6 +7,9 @@ import { BadgeCheck, FileStack, Pencil, Upload } from 'lucide-react'
 import type { ResumeMeta } from '../../../core/import'
 import { Badge, Button, Card, CardSection, EmptyState, Input, Skeleton, Spinner } from '../../components/ui'
 
+import { useApprovalFeedback } from '../pending/useApproval'
+import { TemplatePicker } from '../settings/TemplatePicker'
+
 const ACCEPT_FILTERS = [
   { name: 'Resume (.tex, .pdf, .docx)', extensions: ['tex', 'pdf', 'docx'] },
   { name: 'LaTeX', extensions: ['tex'] },
@@ -16,6 +19,7 @@ const ACCEPT_FILTERS = [
 
 export default function ResumesScreen() {
   const invoke = useInvoke()
+  const feedback = useApprovalFeedback()
   const { data, loading, error, refetch } = useIpcQuery('resumes:list')
   const [dragging, setDragging] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -23,6 +27,7 @@ export default function ResumesScreen() {
   const [notice, setNotice] = useState('')
 
   useAppEvent('import:progress', (payload) => setProgress(payload.message))
+  useAppEvent('history:changed', refetch)
 
   const resumes = data ?? []
 
@@ -31,8 +36,10 @@ export default function ResumesScreen() {
     setNotice('')
     setProgress('')
     try {
-      await invoke('resumes:upload', { filePath })
-      setNotice('Import started. Review and approve the proposed changes.')
+      const result = await invoke('resumes:upload', { filePath })
+      feedback(result.approval, 'Imported ' + result.version.name)
+      setNotice(result.warnings.join(' ') || (result.questions.length ? 'This resume has import questions you can review.' :
+        result.approval.sha ? '' : 'Resume uploaded. No profile changes were needed.'))
       refetch()
     } catch (cause) {
       setNotice(errorMessage(cause))
@@ -115,7 +122,7 @@ export default function ResumesScreen() {
       ) : resumes.length === 0 ? (
         <Card>
           <EmptyState icon={FileStack} title="No resumes yet"
-            description="Upload the resume you wrote. The app reads it and proposes profile updates you approve, so nothing about you is ever hardcoded."
+            description="Upload a resume you wrote to add its facts, identity and skills to your profile."
             action={
               <Button onClick={() => void pickAndUpload()}>
                 <Upload size={15} aria-hidden="true" /> Upload your resume
@@ -163,20 +170,8 @@ function ResumeCard({ resume, onOpen, onChanged, onNotice }: {
     }
   }
 
-  const proposeBase = async (): Promise<void> => {
-    setBusy(true)
-    try {
-      await invoke('resumes:proposeBase', { id: resume.id })
-      onNotice('Base change proposed. Approve it in Pending changes to apply.')
-    } catch (cause) {
-      onNotice(errorMessage(cause))
-    } finally {
-      setBusy(false)
-    }
-  }
-
   return (
-    <Card>
+    <Card data-resume-id={resume.id}>
       <div className="p-4">
         <div className="flex items-start gap-2">
           {renaming ? (
@@ -205,10 +200,11 @@ function ResumeCard({ resume, onOpen, onChanged, onNotice }: {
           <Button variant="outline" size="sm" onClick={() => setShowVersions((value) => !value)} aria-expanded={showVersions}>
             <FileStack size={12} aria-hidden="true" /> Versions
           </Button>
-          {!resume.is_base && (
-            <Button variant="outline" size="sm" onClick={() => void proposeBase()} disabled={busy}>
-              <BadgeCheck size={12} aria-hidden="true" /> Set as Base
-            </Button>
+          {!resume.is_base && latest && (
+            <TemplatePicker target={{ id: resume.id, version: latest.id }} onSaved={onChanged}
+              trigger={<Button variant="outline" size="sm" disabled={busy}>
+                <BadgeCheck size={12} aria-hidden="true" /> Set as Base
+              </Button>} />
           )}
         </div>
       </div>

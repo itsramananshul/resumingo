@@ -24,7 +24,6 @@ function renderSkills(skills: Skills): string {
   const sections: [string, string[]][] = [
     ['Verified', skills.verified.map(skillLine)],
     ['Comfortable', skills.comfortable.map(skillLine)],
-    ['Never claim', skills.never_claim],
     ['Soft skills', skills.soft.map(({ competency, evidence: ids }) => competency + evidence(ids))]
   ]
   return sections.map(([title, entries]) =>

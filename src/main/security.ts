@@ -15,7 +15,8 @@ export function isAppSender(event: IpcMainInvokeEvent, appWindow: BrowserWindow 
     event.senderFrame && sameDocument(event.senderFrame.url, entry))
 }
 
-export function secureWindow(window: BrowserWindow, entry: URL): void {
+export function secureWindow(window: BrowserWindow, entry: URL,
+  isLegalAccepted: () => boolean, openLegalLink: (url: string) => void): void {
   const dev = entry.protocol === 'http:' || entry.protocol === 'https:'
   const allowedSocket = new URL(entry)
   allowedSocket.protocol = entry.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -40,16 +41,19 @@ export function secureWindow(window: BrowserWindow, entry: URL): void {
   }
 
   session.setPermissionCheckHandler((contents, permission, _origin, details) =>
-    permission === 'media' && details.mediaType === 'audio' &&
+    isLegalAccepted() && permission === 'media' && details.mediaType === 'audio' &&
     fromApp(contents, details.requestingUrl, details.isMainFrame))
 
   session.setPermissionRequestHandler((contents, permission, respond, details) => {
     const media = 'mediaTypes' in details ? details.mediaTypes : undefined
-    respond(permission === 'media' && Boolean(media?.length && media.every((type) => type === 'audio')) &&
+    respond(isLegalAccepted() && permission === 'media' && Boolean(media?.length && media.every((type) => type === 'audio')) &&
       fromApp(contents, details.requestingUrl, details.isMainFrame))
   })
 
-  webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  webContents.setWindowOpenHandler(({ url }) => {
+    openLegalLink(url)
+    return { action: 'deny' }
+  })
   webContents.on('will-navigate', (event, url) => {
     if (!sameDocument(url, entry)) event.preventDefault()
   })

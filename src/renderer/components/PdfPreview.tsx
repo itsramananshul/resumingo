@@ -63,7 +63,11 @@ export function PdfPreview({ data, pageNumber = 1, zoom = 1 }: {
         if (current === version) setError(cause instanceof Error ? cause.message : String(cause))
       }
     }
-    const refresh = (): void => { void renderPage() }
+    let frame = 0
+    const refresh = (): void => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => { void renderPage() })
+    }
     const observer = new ResizeObserver((entries) => {
       const width = entries[0]?.contentRect.width ?? 0
       if (width !== lastWidth) {
@@ -76,6 +80,7 @@ export function PdfPreview({ data, pageNumber = 1, zoom = 1 }: {
     window.addEventListener('resize', refresh)
     return () => {
       version += 1
+      cancelAnimationFrame(frame)
       task?.cancel()
       observer.disconnect()
       window.removeEventListener('resize', refresh)

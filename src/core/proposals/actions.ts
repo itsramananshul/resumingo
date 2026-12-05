@@ -1,12 +1,14 @@
-import { lint } from '../lint'
+import { lintWorkspace } from '../lint'
 import { extractNumbers } from '../import/seed'
 import { applyBaseResume } from '../import/base'
-import type { AtsChecks, Identity, MyRules, Profile, Proposal, ProposedFact, ResumeBody, ResumeBullet,
-  Settings, Skill, Skills } from '../../shared/types'
-import type { RunState } from '../../shared/run'
+import { modelAdapters, type AtsChecks, type Identity, type MyRules, type Profile, type Proposal,
+  type ProposedFact, type ResumeBody, type ResumeBullet, type Settings, type Skill, type Skills } from '../../shared/types'
+import type { RunState, RunStepId } from '../../shared/run'
+import { restoreRunEducation } from '../pipeline/graduation'
 import { invalidateRunOutputs } from '../pipeline/outputs'
+import { rewriteTemplateQr, templateQrLink } from '../resume/qr'
 import type { KnobValues } from '../resume/template'
-import { assertExact, Changes, safeId, StaleProposalError } from './storage'
+import { assertExact, assertText, Changes, safeId, StaleProposalError } from './storage'
 
 const PROFILE = 'profile/profile.json'
 const IDENTITY = 'profile/identity.json'
@@ -19,13 +21,17 @@ export interface BaseSelection { id: string; version: string }
 
 export type RunIntent =
   | { type: 'start_run'; jobDescription: string; applyUrl?: string }
-  | { type: 'rerun_step'; runId: string; step: string }
+  | { type: 'rerun_step'; runId: string; step: RunStepId | 'review' }
+  | { type: 'pause_run' | 'resume_run' | 'continue_run'; runId: string }
+  | { type: 'send_directive'; runId: string; text: string }
+  | { type: 'answer_gaps'; runId: string; keywords: string[] }
 
 export interface ActionResult {
   paths?: string[]
   factId?: string
   intent?: RunIntent
   base?: BaseSelection
+  alreadyApplied?: boolean
 }
 
 type Apply = (proposal: Proposal, changes: Changes) => Promise<ActionResult>
@@ -122,8 +128,14 @@ async function activeFact(proposal: Proposal, changes: Changes) {
   const id = factTarget(proposal.target)
   const profile = await changes.readJson<Profile>(PROFILE)
   const current = profile.facts.find((fact) => fact.id === id && fact.status === 'active')
-  assertExact(proposal.before, current?.text ?? null)
-  if (!current) throw new Error('The target must be an active fact.')
+  if (!current) {
+    const archived = profile.facts.find((fact) => fact.id === id && fact.status === 'archived')
+    if (archived && proposal.action === 'archive_fact' && proposal.after === null) {
+      throw new StaleProposalError('The fact is already archived.', null, true, true)
+    }
+    throw new Error('The target must be an active fact.')
+  }
+  assertText(proposal.before, current.text)
   return { profile, current }
 }
 
@@ -148,6 +160,19 @@ const archiveFact: Apply = async (proposal, changes) => {
   current.updated = new Date().toISOString()
   changes.setJson(PROFILE, profile)
   return { paths: [PROFILE], factId: current.id }
+}
+
+const restoreFact: Apply = async (proposal, changes) => {
+  const id = factTarget(proposal.target)
+  const profile = await changes.readJson<Profile>(PROFILE)
+  const fact = profile.facts.find((entry) => entry.id === id)
+  if (!fact || proposal.after !== 'active') throw new Error('Select a fact to restore.')
+  if (fact.status === 'active') throw new StaleProposalError('The fact is already active.', 'active', true, true)
+  assertExact(proposal.before, fact.status)
+  fact.status = 'active'
+  fact.updated = new Date().toISOString()
+  changes.setJson(PROFILE, profile)
+  return { paths: [PROFILE] }
 }
 
 type IdentityField = { node: Record<string, unknown>; key: string }
@@ -181,13 +206,13 @@ const updateIdentity: Apply = async (proposal, changes) => {
       Object.keys(role).length !== 3) throw new Error('A role needs org, title and dates in JSON.')
     const { org, title, dates } = role as Identity['roles'][number]
     const existing = identity.roles.find((entry) => entry.org === org && entry.title === title && entry.dates === dates)
-    assertExact(proposal.before, existing ? JSON.stringify(existing) : null)
-    if (existing) throw new Error('That role already exists.')
+    if (existing) throw new StaleProposalError('That role already exists.', JSON.stringify(existing), true, true)
+    assertExact(proposal.before, null)
     identity.roles.push({ org, title, dates })
   } else {
     const { node, key } = identityField(identity, proposal.target)
     const current = node[key]
-    assertExact(proposal.before, typeof current === 'string' && current ? current : null)
+    assertText(proposal.before, current)
     node[key] = proposal.after ?? ''
   }
   changes.setJson(IDENTITY, identity)
@@ -198,8 +223,8 @@ type SkillList = keyof Skills
 type SkillEntry = Skill | Skills['soft'][number] | string
 
 function skillList(value: string | null): SkillList {
-  if (value === 'verified' || value === 'comfortable' || value === 'never_claim' || value === 'soft') return value
-  throw new Error('Select verified, comfortable, never_claim or soft.')
+  if (value === 'verified' || value === 'comfortable' || value === 'soft') return value
+  throw new Error('Select verified, comfortable or soft.')
 }
 
 function skillName(entry: SkillEntry): string {
@@ -207,7 +232,7 @@ function skillName(entry: SkillEntry): string {
 }
 
 export function currentSkillList(skills: Skills, name: string): SkillList | null {
-  const lists: SkillList[] = ['verified', 'comfortable', 'never_claim', 'soft']
+  const lists: SkillList[] = ['verified', 'comfortable', 'soft']
   return lists.find((list) => skills[list].some((entry) => skillName(entry) === name)) ?? null
 }
 
@@ -216,7 +241,6 @@ function skillIndex(entries: SkillEntry[], name: string): number {
 }
 
 function makeSkill(list: SkillList, name: string, entry?: SkillEntry): SkillEntry {
-  if (list === 'never_claim') return name
   const evidence = typeof entry !== 'object' ? [] : entry.evidence
   return list === 'soft' ? { competency: name, evidence } :
     { skill: name, category: typeof entry === 'object' && 'category' in entry ? entry.category : '', evidence }
@@ -227,7 +251,7 @@ function suppliedSkill(list: SkillList, after: string | null): SkillEntry {
   if (!raw.trimStart().startsWith('{') && !raw.trimStart().startsWith('"')) return makeSkill(list, raw)
   const value = parseValue(raw)
   if (typeof value === 'string' && value.trim()) return makeSkill(list, value)
-  if (list === 'never_claim' || !object(value) ||
+  if (!object(value) ||
       !Array.isArray(value.evidence) || value.evidence.some((item) => typeof item !== 'string')) {
     throw new Error('Invalid skill entry.')
   }
@@ -239,7 +263,7 @@ function suppliedSkill(list: SkillList, after: string | null): SkillEntry {
 }
 
 function keepSkillUnique(skills: Skills, list: SkillList, name: string, from?: SkillList): void {
-  const rivals: SkillList[] = list === 'soft' ? ['soft'] : ['verified', 'comfortable', 'never_claim']
+  const rivals: SkillList[] = list === 'soft' ? ['soft'] : ['verified', 'comfortable']
   if (rivals.some((key) => key !== from && skillIndex(skills[key], name) !== -1)) {
     throw new Error('That skill is already in the inventory. Use a move proposal to change its list.')
   }
@@ -251,7 +275,15 @@ const addSkill: Apply = async (proposal, changes) => {
   const entry = suppliedSkill(list, proposal.after)
   const name = skillName(entry)
   const current = skills[list][skillIndex(skills[list], name)]
-  assertExact(proposal.before, current === undefined ? null : skillName(current))
+  const currentText = current === undefined ? null :
+    proposal.after?.trimStart().startsWith('{') ? JSON.stringify(current) : skillName(current)
+  if (current !== undefined && JSON.stringify(current) === JSON.stringify(entry)) {
+    throw new StaleProposalError('The skill is already in this list.', currentText, true, true)
+  }
+  if (current !== undefined) {
+    throw new StaleProposalError('This skill already has a different entry in this list.', currentText, false)
+  }
+  assertExact(proposal.before, null)
   keepSkillUnique(skills, list, name)
   const entries: SkillEntry[] = skills[list]
   entries.push(entry)
@@ -264,6 +296,9 @@ const removeSkill: Apply = async (proposal, changes) => {
   const skills = await changes.readJson<Skills>(SKILLS)
   const name = requireValue(proposal.before)
   const index = skillIndex(skills[list], name)
+  if (index < 0 && proposal.after === null) {
+    throw new StaleProposalError('The skill is already absent from this list.', null, true, true)
+  }
   assertExact(proposal.before, index < 0 ? null : skillName(skills[list][index]))
   if (proposal.after !== null) throw new Error('A remove skill proposal needs null as the new value.')
   skills[list].splice(index, 1)
@@ -279,7 +314,12 @@ const moveSkill: Apply = async (proposal, changes) => {
   if (from === to) throw new Error('Choose a different destination list.')
   const skills = await changes.readJson<Skills>(SKILLS)
   const index = skills[from].findIndex((entry) => skillName(entry) === name)
-  assertExact(proposal.before, index < 0 ? null : from)
+  if (index < 0) {
+    const current = currentSkillList(skills, name)
+    throw new StaleProposalError('The skill is no longer in its original list.', current,
+      current !== null && skills[current].some((entry) => skillName(entry) === name),
+      current === to && skills[to].some((entry) => skillName(entry) === name))
+  }
   keepSkillUnique(skills, to, name, from)
   const [entry] = skills[from].splice(index, 1)
   const entries: SkillEntry[] = skills[to]
@@ -296,14 +336,16 @@ async function editMarkdown(proposal: Proposal, changes: Changes, path: string):
     const ending = current.includes('\r\n') ? '\r\n' : '\n'
     const appended = requireValue(after)
     if (current === appended || current.split(/\r?\n/).includes(appended)) {
-      throw new StaleProposalError('The rule already exists. Refresh this proposal before approving.')
+      throw new StaleProposalError('The rule already exists.', appended, true, true)
     }
     next = current + (current && !current.endsWith('\n') ? ending : '') + appended +
       (appended.endsWith('\n') ? '' : ending)
   } else {
     if (!before && current) throw new Error('Use null to append, or select an exact excerpt.')
     const index = current.indexOf(before)
-    if (index < 0) assertExact(before, null)
+    if (index < 0) {
+      throw new StaleProposalError('The original excerpt is missing. Create a new proposal for the current text.', current, false)
+    }
     if (before && current.indexOf(before, index + 1) >= 0) throw new Error('Select an excerpt that occurs only once.')
     next = current.slice(0, index) + (after ?? '') + current.slice(index + before.length)
   }
@@ -402,10 +444,15 @@ const updateSetting: Apply = async (proposal, changes) => {
   if (!rightType) {
     throw new Error('The setting has the wrong JSON type.')
   }
-  if (path[0] === 'roles' && (path.length !== 2 || !['claude', 'codex'].includes(String(value)))) {
-    throw new Error('A model role must use claude or codex.')
+  if (path[0] === 'roles') {
+    const choices: readonly unknown[] = ['auto', ...modelAdapters]
+    const roles = Object.keys(settings.roles)
+    const valid = path.length === 1
+      ? object(value) && Object.keys(value).length === roles.length && roles.every((role) => Object.hasOwn(value, role) && choices.includes(value[role]))
+      : path.length === 2 && choices.includes(value)
+    if (!valid) throw new Error('Each model role must use auto, claude, codex, or opencode.')
   }
-  if (path.length === 1 && object(current)) throw new Error('Select an individual setting.')
+  if (path.length === 1 && path[0] !== 'roles' && object(current)) throw new Error('Select an individual setting.')
   if (path.join('.') === 'resume.job_title_rule' && !['off', 'summary_line'].includes(String(value))) {
     throw new Error('The job title rule must be off or summary_line.')
   }
@@ -451,8 +498,8 @@ const editRunBullet: Apply = async (proposal, changes) => {
   const { runId, body, bullet, file } = await runBullet(proposal.target, changes)
   const after = requireValue(proposal.after)
   const structured = after.trimStart().startsWith('{')
-  assertExact(proposal.before, structured && proposal.before?.trimStart().startsWith('{') ?
-    JSON.stringify(bullet) : bullet.text)
+  const current = structured && proposal.before?.trimStart().startsWith('{') ? JSON.stringify(bullet) : bullet.text
+  assertText(proposal.before, current)
   if (structured) {
     const value = parseValue(after)
     if (!object(value) || typeof value.text !== 'string' || !value.text.trim() ||
@@ -462,13 +509,10 @@ const editRunBullet: Apply = async (proposal, changes) => {
   } else {
     bullet.text = after
   }
-  const [profile, skills, identity, rules] = await Promise.all([
-    changes.readJson<Profile>(PROFILE), changes.readJson<Skills>(SKILLS),
-    changes.readJson<Identity>(IDENTITY), changes.readJson<MyRules>(RULES)
-  ])
   const runFile = 'runs/' + runId + '/run.json'
   const metadata = await changes.readOptionalJson<RunState>(runFile)
-  const errors = lint(body, { facts: profile.facts, skills, identity, rules, job: metadata?.job, baselineBody: metadata?.baselineBody })
+  if (metadata) restoreRunEducation(body, metadata)
+  const errors = (await lintWorkspace(body, changes.workspace, metadata, (key) => changes.readJson(key)))
     .filter(({ severity }) => severity !== 'minor')
   if (errors.length) throw new Error(errors.map(({ rule, detail }) => rule + ': ' + detail).join('\n'))
   changes.setJson(file, body)
@@ -483,11 +527,13 @@ async function setPin(proposal: Proposal, changes: Changes, pin: boolean): Promi
   const hasPin = pinned.includes(path)
   const current = hasPin ? proposal.before === 'true' ? 'true' : bullet.text :
     proposal.before === 'false' ? 'false' : null
-  assertExact(proposal.before, current)
-  if (hasPin === pin) throw new Error('The bullet already has the requested pin state.')
   const valid = pin ? proposal.after === 'true' || proposal.after === bullet.text :
     proposal.after === 'false' || proposal.after === null
   if (!valid) throw new Error('The new value must be the requested pin state.')
+  if (hasPin === pin) {
+    throw new StaleProposalError('The bullet already has the requested pin state.', String(hasPin), true, true)
+  }
+  assertExact(proposal.before, current)
   run.pinned = pin ? [...pinned, path] : pinned.filter((entry) => entry !== path)
   changes.setJson(file, run)
   return { paths: [file] }
@@ -563,16 +609,60 @@ const rerunStep: Apply = async (proposal, changes) => {
   const { runId, path } = runTarget(proposal.target, 'step:[a-z_]+')
   const step = path.slice('step:'.length)
   assertExact(proposal.before, null)
-  if (!['extract', 'baseline_ats', 'draft', 'review', 'agreement', 'compile', 'layout', 'final_ats', 'export'].includes(step) ||
-    proposal.after !== step) throw new Error('Select an existing pipeline step.')
+  const steps = ['extract', 'baseline_ats', 'draft', 'review', 'agreement', 'compile', 'layout', 'final_ats', 'export'] as const
+  const selected = steps.find((value) => value === step)
+  if (!selected || proposal.after !== selected) throw new Error('Select an existing pipeline step.')
   await changes.readJson('runs/' + runId + '/run.json')
-  return { intent: { type: 'rerun_step', runId, step } }
+  return { intent: { type: 'rerun_step', runId, step: selected } }
+}
+
+const controlRun: Apply = async (proposal, changes) => {
+  const runId = /^run\.([^/]+)$/.exec(proposal.target)?.[1]
+  if (!runId || proposal.before !== null) throw new Error('Select a run to control.')
+  await changes.readJson('runs/' + safeId(runId) + '/run.json')
+  const action = proposal.action
+  if (action === 'send_directive') return { intent: { type: action, runId, text: requireValue(proposal.after).trim() } }
+  if (action === 'answer_gaps') {
+    const keywords = parseValue(proposal.after)
+    if (!Array.isArray(keywords) || keywords.some((keyword) => typeof keyword !== 'string')) {
+      throw new Error('Select keywords from this run.')
+    }
+    return { intent: { type: action, runId, keywords } }
+  }
+  if (proposal.after !== null || (action !== 'pause_run' && action !== 'resume_run' && action !== 'continue_run')) {
+    throw new Error('Select a run to pause, resume or continue.')
+  }
+  return { intent: { type: action, runId } }
+}
+
+const setQrCode: Apply = async (proposal, changes) => {
+  if (proposal.target !== 'template.qr_code_link') throw new Error('Select the template QR code link.')
+  const value = parseValue(proposal.after)
+  if (!object(value) || typeof value.url !== 'string' || !value.url.trim() || Object.keys(value).length !== 1) {
+    throw new Error('Enter a QR code link.')
+  }
+  const path = 'template/resume_template.tex'
+  const template = await changes.readText(path)
+  if (proposal.before !== null) assertExact(proposal.before, jsonText(templateQrLink(template) || null))
+  changes.setText(path, rewriteTemplateQr(template, value.url))
+  const settings = await changes.readJson<Settings>('settings.json')
+  if (!settings.template) return { paths: [path] }
+  changes.setJson('settings.json', { ...settings, template: { ...settings.template, qr_enabled: true, qr_code_link: value.url.trim() } })
+  return { paths: [path, 'settings.json'] }
+}
+
+export function isImmediateChatAction(proposal: Pick<Proposal, 'action' | 'target'>): boolean {
+  return ['start_run', 'rerun_step', 'rerun_from', 'pause_run', 'resume_run', 'continue_run', 'send_directive',
+    'pin_bullet', 'unpin_bullet', 'set_qr_code', 'answer_gaps'].includes(proposal.action) ||
+    (proposal.action === 'update_template_knob' && /^run\..+\.knob:/.test(proposal.target))
 }
 
 export const applyAction: Record<Proposal['action'], Apply> = {
-  add_fact: addFact, update_fact: updateFact, archive_fact: archiveFact, update_identity: updateIdentity,
+  add_fact: addFact, update_fact: updateFact, archive_fact: archiveFact, restore_fact: restoreFact, update_identity: updateIdentity,
   add_skill: addSkill, remove_skill: removeSkill, move_skill: moveSkill, update_rule: updateRule,
   update_style_rule: updateStyleRule, update_ats_rules: updateAtsRules, update_check_weight: updateCheckWeight,
   update_setting: updateSetting, edit_run_bullet: editRunBullet, pin_bullet: pinBullet, unpin_bullet: unpinBullet,
-  update_template_knob: updateTemplateKnob, set_base_resume: applyBaseResume, start_run: startRun, rerun_step: rerunStep
+  update_template_knob: updateTemplateKnob, set_base_resume: applyBaseResume, start_run: startRun, rerun_step: rerunStep,
+  pause_run: controlRun, resume_run: controlRun, continue_run: controlRun, send_directive: controlRun,
+  rerun_from: rerunStep, set_qr_code: setQrCode, answer_gaps: controlRun
 }

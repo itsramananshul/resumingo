@@ -73,7 +73,6 @@ export interface Skill {
 export interface Skills {
   verified: Skill[]
   comfortable: Skill[]
-  never_claim: string[]
   soft: { competency: string; evidence: string[] }[]
 }
 
@@ -108,17 +107,24 @@ export interface LayoutKnobs {
   margins_in: Margins & { min_any: number; max_any?: number }
 }
 
-export type AdapterName = 'claude' | 'codex'
+export const modelAdapters = ['claude', 'codex', 'opencode'] as const
+export type AdapterName = typeof modelAdapters[number]
 export type ModelRole = 'drafter' | 'reviewer' | 'ats_evaluator' | 'job_extractor' |
   'page_fitter' | 'page_fit_verifier' | 'importer' | 'note_extractor' | 'assistant'
+export type ModelRoleChoice = AdapterName | 'auto'
+
+export type ResumeStrictness = 'own_facts' | 'loose' | 'none' | 'strict'
 
 export interface Settings {
+  template?: import('./template').TemplateSettings
   license_notice_dismissed?: boolean
-  paths: { claude: string; codex: string; latexmk: string; pdflatex: string; workspace: string }
-  models: { claude_model: string; codex_model: string; codex_reasoning_effort?: string; _comment?: string }
-  roles: Record<ModelRole, AdapterName>
-  debate: { max_rounds: number; stop_when: string; on_deadlock: string }
+  paths: { claude: string; codex: string; opencode: string; latexmk: string; pdflatex: string; workspace: string }
+  models: { research_online?: boolean; claude_model: string; codex_model: string; opencode_model: string; codex_reasoning_effort?: string; _comment?: string }
+  roles: Record<ModelRole, ModelRoleChoice>
+  debate: { pause_on_stall?: boolean }
   resume: {
+    strictness?: ResumeStrictness
+    ats_target?: number
     graduation_override: string | null
     job_title_rule: 'off' | 'summary_line'
     bullet_budget: number
@@ -167,6 +173,7 @@ export interface DoctorCheck {
   ok: boolean
   detail: string
   fixHint: string
+  optional?: boolean
 }
 
 export interface CliCapability {
@@ -254,10 +261,11 @@ export interface AtsReport {
   employer_views: AtsEmployerViews
 }
 
-export type ProposalAction = 'add_fact' | 'update_fact' | 'archive_fact' | 'update_identity' |
+export type ProposalAction = 'add_fact' | 'update_fact' | 'archive_fact' | 'restore_fact' | 'update_identity' |
   'add_skill' | 'move_skill' | 'remove_skill' | 'update_rule' | 'update_style_rule' |
   'update_ats_rules' | 'update_check_weight' | 'update_setting' | 'edit_run_bullet' |
-  'pin_bullet' | 'unpin_bullet' | 'update_template_knob' | 'set_base_resume' | 'start_run' | 'rerun_step'
+  'pin_bullet' | 'unpin_bullet' | 'update_template_knob' | 'set_base_resume' | 'start_run' | 'rerun_step' | 'pause_run' | 'resume_run' |
+  'send_directive' | 'continue_run' | 'rerun_from' | 'set_qr_code' | 'answer_gaps'
 
 export interface ProposedFact {
   id_suggestion: string
@@ -285,7 +293,7 @@ export interface ProposalOrigin {
   ref: string
 }
 
-export type ProposalStatus = 'pending' | 'approved' | 'edited_and_approved' | 'rejected' | 'stale' | 'undone'
+export type ProposalStatus = 'pending' | 'approved' | 'edited_and_approved' | 'rejected' | 'stale' | 'already_applied' | 'undone'
 
 export interface ProposalRecord extends Proposal {
   origin: ProposalOrigin
@@ -293,6 +301,9 @@ export interface ProposalRecord extends Proposal {
   createdAt: string
   updatedAt: string
   editedAt?: string
+  refreshedAt?: string
+  dismissedAt?: string
+  answers?: Record<string, string>
   rejectionReason?: string
   commitSha?: string
   undoSha?: string
@@ -309,4 +320,10 @@ export interface ChatMessage {
   ts: string
   proposalIds: string[]
   dropped?: { proposal: Proposal; reason: string }[]
+  actionResults?: {
+    message: string
+    undoSha?: string
+    undone?: boolean
+    undo?: Pick<Proposal, 'action' | 'target' | 'before' | 'after'>
+  }[]
 }

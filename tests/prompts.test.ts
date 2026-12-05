@@ -45,7 +45,6 @@ it('builds the shared prompt values from the current workspace files', async () 
     workspace.write('profile/skills.json', {
       verified: [{ skill: 'TypeScript', category: 'Languages', evidence: ['F1'] }],
       comfortable: [{ skill: 'Git', category: 'Tools', evidence: [] }],
-      never_claim: ['COBOL'],
       soft: [{ competency: 'Mentoring', evidence: ['F1'] }]
     }),
     workspace.writeText('rules/my_rules.md', 'My current rules.\n'),
@@ -60,7 +59,6 @@ it('builds the shared prompt values from the current workspace files', async () 
   expect(context.SKILLS_INVENTORY).toBe([
     '### Verified\n- TypeScript [Languages] (evidence: F1)',
     '### Comfortable\n- Git [Tools]',
-    '### Never claim\n- COBOL',
     '### Soft skills\n- Mentoring (evidence: F1)'
   ].join('\n\n'))
   expect(context).toMatchObject({ MY_RULES: 'My current rules.\n', STYLE_RULES: 'Current style rules.\n', ATS_RULES_TEXT: 'Current ATS rules.\n' })

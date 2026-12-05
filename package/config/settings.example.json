@@ -3,32 +3,35 @@
   "paths": {
     "claude": "claude",
     "codex": "codex",
+    "opencode": "opencode",
     "latexmk": "latexmk",
     "pdflatex": "pdflatex",
     "workspace": "%USERPROFILE%/Resumingo"
   },
   "models": {
+    "research_online": true,
     "claude_model": "",
     "codex_model": "",
+    "opencode_model": "",
     "_comment": "Empty string = use the CLI's default model. The app passes --model / -m only when set."
   },
   "roles": {
-    "drafter": "claude",
-    "reviewer": "codex",
-    "ats_evaluator": "claude",
-    "job_extractor": "claude",
-    "page_fitter": "claude",
-    "page_fit_verifier": "codex",
-    "importer": "claude",
-    "note_extractor": "claude",
-    "assistant": "claude"
+    "drafter": "auto",
+    "reviewer": "auto",
+    "ats_evaluator": "auto",
+    "job_extractor": "auto",
+    "page_fitter": "auto",
+    "page_fit_verifier": "auto",
+    "importer": "auto",
+    "note_extractor": "auto",
+    "assistant": "auto"
   },
   "debate": {
-    "max_rounds": 4,
-    "stop_when": "both_approve_and_lint_clean",
-    "on_deadlock": "show_both_versions_and_open_issues_to_user"
+    "pause_on_stall": true
   },
   "resume": {
+    "strictness": "own_facts",
+    "ats_target": 85,
     "graduation_override": null,
     "job_title_rule": "off",
     "bullet_budget": 15,

@@ -4,7 +4,7 @@ import { findExecutable } from '../doctor/executable'
 import { runCommand } from '../process'
 import type { BodyLines } from '../resume/template'
 import { writeAtomic } from '../workspace/storage'
-import { latexEnvironment } from './environment'
+import { latexEnvironment, latexInstallHint } from './environment'
 
 export interface LatexDiagnostic {
   message: string
@@ -96,8 +96,8 @@ export async function compileLatex(tex: string, options: CompileLatexOptions): P
     const env = await latexEnvironment()
     const latexmk = await findExecutable(options.latexmk ?? 'latexmk', { env })
     const pdflatex = await findExecutable(options.pdflatex ?? 'pdflatex', { env })
-    if (!latexmk) return fail('latexmk executable was not found.')
-    if (!pdflatex) return fail('pdflatex executable was not found.')
+    if (!latexmk) return fail('latexmk executable was not found. ' + latexInstallHint)
+    if (!pdflatex) return fail('pdflatex executable was not found. ' + latexInstallHint)
 
     const version = await runCommand(pdflatex, ['--version'], { env, signal: options.signal, timeoutMs: 5_000 })
     if (version.stopped === 'cancelled') return fail('LaTeX build cancelled.', 'cancelled')

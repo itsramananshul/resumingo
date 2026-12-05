@@ -2,7 +2,6 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { findExecutable } from '../src/core/doctor/executable'
 import { proposeSeedImport, ResumeImporter } from '../src/core/import'
 import { loadSeed } from '../src/core/import/seed'
 import { approvedBulletLibrary, templateFromResume, versionPath } from '../src/core/import/base'
@@ -14,10 +13,10 @@ import { openWorkspace, type Workspace } from '../src/core/workspace'
 import { writeAtomic, writeJsonAtomic } from '../src/core/workspace/storage'
 import type { AppEvent } from '../src/shared/ipc'
 import type { RunState } from '../src/shared/run'
-import { baselineBody, packageDir, templatePath } from './fixtures'
+import { baselineBody, latexAvailable, packageDir, templatePath } from './fixtures'
 
 const posting = await readFile(join(packageDir, '..', 'mock', 'fixtures', 'tql_job_description.txt'), 'utf8')
-const latex = await findExecutable('latexmk')
+const latex = await latexAvailable('LaTeX tailoring pipeline')
 
 it.skipIf(!latex)('acceptance 4: the next real mock run uses an approved GPA in the draft prompt and lint', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'rt-approved-gpa-'))
@@ -85,7 +84,7 @@ it.skipIf(!latex)('acceptance 4: the next real mock run uses an approved GPA in 
   }
 }, 90_000)
 
-describe.skipIf(!latex)('mock tailoring pipeline', () => {
+describe('mock tailoring pipeline', () => {
   let directory: string
   let manager: RunManager
   let workspace: Workspace
@@ -141,7 +140,7 @@ describe.skipIf(!latex)('mock tailoring pipeline', () => {
     return wait(state.id, 'analyzed')
   }
 
-  it('rebuilds all six exports after a bullet edit and retains deterministic TQL eligibility and skills gaps', async () => {
+  it.skipIf(!latex)('rebuilds all six exports after a bullet edit and retains deterministic TQL eligibility and skills gaps', async () => {
     const initial = await analyze()
     expect(initial.baselineAts?.fit_warning).toContain('Graduation window mismatch')
     expect(initial.baselineAts?.blockedReasons).toEqual([])
@@ -184,7 +183,7 @@ describe.skipIf(!latex)('mock tailoring pipeline', () => {
     expect((await readdir(join(directory, 'runs', state.id, 'logs'))).filter((file) => /^final_ats.*\.prompt\.md$/.test(file))).toHaveLength(2)
   }, 95_000)
 
-  it('records a deadlock and completes after a version is selected', async () => {
+  it.skipIf(!latex)('records a deadlock and completes after a version is selected', async () => {
     vi.stubEnv('RT_MOCK_SCENARIO', 'deadlock')
     const { id } = await analyze()
     await manager.tailor(id)
@@ -195,7 +194,7 @@ describe.skipIf(!latex)('mock tailoring pipeline', () => {
     expect((await wait(id, 'completed')).pages).toBe(1)
   }, 60_000)
 
-  it('fits an initial two page build and uses the final ATS fixture even without REST APIs', async () => {
+  it.skipIf(!latex)('fits an initial two page build and uses the final ATS fixture even without REST APIs', async () => {
     vi.stubEnv('RT_MOCK_SCENARIO', 'pagefit')
     const { id } = await analyze()
     await manager.tailor(id)
@@ -209,7 +208,7 @@ describe.skipIf(!latex)('mock tailoring pipeline', () => {
     expect(state.finalAts?.top_changes[0]).toBe('The graduation window cannot be changed; decide whether to apply.')
   }, 60_000)
 
-  it('pauses at a model boundary, logs the next directive, and preserves a pinned bullet through revision', async () => {
+  it.skipIf(!latex)('pauses at a model boundary, logs the next directive, and preserves a pinned bullet through revision', async () => {
     vi.stubEnv('RT_MOCK_DELAY_MS', '300')
     const { id } = await analyze()
     await manager.tailor(id)

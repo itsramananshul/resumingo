@@ -2,18 +2,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { findExecutable } from '../src/core/doctor/executable'
 import { compileLatex, parseLatexLog } from '../src/core/latex'
-import { latexEnvironment } from '../src/core/latex/environment'
 import { extractPdf, normalizePdfText, type PdfText } from '../src/core/pdf'
 import { checkParseIntegrity } from '../src/core/pdf/integrity'
 import { checkLayout, groupLines } from '../src/core/pdf/layout'
 import { assembleTemplate } from '../src/core/resume/template'
 import { loadDefaultSettings } from '../src/core/workspace/settings'
-import { baselineBody, fixtureText, packageDir, templatePath } from './fixtures'
-
-const latexmk = await findExecutable('latexmk', { env: await latexEnvironment() })
-if (!latexmk) console.info('Skipping LaTeX compile tests because latexmk is missing from PATH.')
+import { baselineBody, fixtureText, latexAvailable, packageDir, templatePath } from './fixtures'
 
 it('maps latexmk errors into the assembled body and keeps package errors separate', () => {
   const log = 'C:/build/resume.tex:122: Undefined control sequence.\n' +
@@ -65,7 +60,7 @@ it('maps wrapped-line orphans to the matching body bullet path', async () => {
   expect(result.ok).toBe(false)
 })
 
-describe.skipIf(!latexmk)('local LaTeX compile', () => {
+describe.skipIf(!await latexAvailable('LaTeX compile'))('local LaTeX compile', () => {
   let work: string
   let template: string
   let body: string
@@ -81,7 +76,7 @@ describe.skipIf(!latexmk)('local LaTeX compile', () => {
 
   async function render(atsSafe: boolean): Promise<PdfText> {
     const { tex, bodyLines } = assembleTemplate(template, body, settings.layout_knobs, { atsSafe })
-    const result = await compileLatex(tex, { buildDir: work, bodyLines, latexmk: latexmk! })
+    const result = await compileLatex(tex, { buildDir: work, bodyLines })
     if (!result.ok) throw new Error(result.diagnostics.map(({ message }) => message).join('\n'))
     return extractPdf(result.pdfPath)
   }
@@ -104,7 +99,7 @@ describe.skipIf(!latexmk)('local LaTeX compile', () => {
       '{\\fontsize{5}{5}\\selectfont Tiny words}\\par\n' +
       '\\noindent\\hspace*{-4in}Outside the page\\par\n' +
       '\\end{document}\n'
-    const result = await compileLatex(source, { buildDir: work, latexmk: latexmk! })
+    const result = await compileLatex(source, { buildDir: work })
     if (!result.ok) throw new Error(result.diagnostics.map(({ message }) => message).join('\n'))
     const pdf = await extractPdf(result.pdfPath)
     expect(pdf.pages[0].items.find(({ text }) => text === 'Pale words')?.fillColor).toBe('#fcfcfc')

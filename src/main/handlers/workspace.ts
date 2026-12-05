@@ -1,5 +1,5 @@
 import { access, mkdtemp, readFile, readdir, realpath, rename, rm } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, join } from 'node:path'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { runCommand } from '../../core/process'
 import { splitTemplate } from '../../core/resume/template'
 import type { Handlers } from './types'
@@ -32,9 +32,8 @@ async function exportZip(directory: string, dest: string): Promise<{ path: strin
   try {
     const output = join(temp, 'workspace.zip')
     await tar(['-c', '--format', 'zip', '--exclude', './uploads/.resumingo-web-*', '-f', output, '-C', root, '.'])
-    const path = join(parent, basename(dest))
-    await rename(output, path)
-    return { path }
+    await rename(output, join(parent, basename(dest)))
+    return { path: resolve(dest) }
   } finally { await rm(temp, { recursive: true, force: true }) }
 }
 

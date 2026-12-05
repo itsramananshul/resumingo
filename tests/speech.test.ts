@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
 import https from 'node:https'
+import { findWhisperExecutable } from '../src/core/doctor/executable'
 import {
   buildVocabularyPrompt,
   chunkSamples,
@@ -24,26 +25,16 @@ import type { SpeechToText } from '../src/core/speech'
 import { installModel, MIN_MODEL_BYTES } from '../src/core/speech/models'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-const cpuCli = join(root, 'resources', 'whisper', 'cpu', 'whisper-cli.exe')
 const devModels = join(root, 'resources', 'whisper', 'dev-models')
 const updateGpaWav = join(root, 'resources', 'test-audio', 'update_gpa.wav')
 const silenceWav = join(root, 'resources', 'test-audio', 'silence_2s.wav')
 
-async function exists(path: string): Promise<boolean> {
-  try {
-    await access(path)
-    return true
-  } catch {
-    return false
-  }
-}
-
-const hasWhisper = await Promise.all([
-  exists(cpuCli),
-  exists(join(devModels, 'ggml-base.en.bin'))
-]).then(([cli, model]) => cli && model)
-if (!hasWhisper) {
-  console.info('Skipping whisper transcription tests: whisper-cli or ggml-base.en.bin is missing.')
+const bundledCli = process.platform === 'win32' ? join(root, 'resources', 'whisper', 'cpu', 'whisper-cli.exe') : undefined
+const [whisperCli, devModelsStatus] = await Promise.all([findWhisperExecutable('whisper-cli', bundledCli), listModels(devModels)])
+const hasBaseModel = devModelsStatus.some(({ name, installed }) => name === 'base.en' && installed)
+if (!whisperCli || !hasBaseModel) {
+  const missing = [!whisperCli && 'whisper-cli', !hasBaseModel && 'a valid ggml-base.en.bin in resources/whisper/dev-models']
+  console.info('Skipping real Whisper transcription because this setup is missing: ' + missing.filter(Boolean).join(', ') + '.')
 }
 
 describe('WAV utilities', () => {
@@ -113,14 +104,6 @@ describe('speech model management', () => {
       .toBe('C:/tools/whisper-cli.exe')
   })
 
-  it('lists base.en as installed in the dev models directory and small.en as missing', async () => {
-    const models = await listModels(devModels)
-    const base = models.find(({ name }) => name === 'base.en')!
-    const small = models.find(({ name }) => name === 'small.en')!
-    expect(base.installed).toBe(true)
-    expect(small.installed).toBe(false)
-  })
-
   it('rejects a full-size non-GGML download and only lists files with the whisper magic as installed', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'rt-ggml-'))
     const fakeDownload = (magic: string) => {
@@ -134,7 +117,10 @@ describe('speech model management', () => {
       await expect(installModel('base.en', directory)).rejects.toThrow('invalid GGML header')
       await expect(access(join(directory, 'ggml-base.en.bin.part'))).rejects.toThrow()
       const { path } = await installModel('base.en', directory)
-      expect((await listModels(directory)).find(({ name }) => name === 'base.en')?.installed).toBe(true)
+      expect(await listModels(directory)).toEqual(expect.arrayContaining([
+        expect.objectContaining({ name: 'base.en', installed: true }),
+        expect.objectContaining({ name: 'small.en', installed: false })
+      ]))
       const file = await open(path, 'r+')
       try { await file.write(Buffer.from('BAD!'), 0, 4, 0) } finally { await file.close() }
       expect((await listModels(directory)).find(({ name }) => name === 'base.en')?.installed).toBe(false)
@@ -189,7 +175,7 @@ describe('silence fixture', () => {
   })
 })
 
-describe.skipIf(!hasWhisper)('acceptance 12: real local transcription', () => {
+describe.skipIf(!whisperCli || !hasBaseModel)('acceptance 12: real local transcription', () => {
   const throwNetwork = () => {
     throw new Error('network disabled during transcription test')
   }
@@ -215,7 +201,7 @@ describe.skipIf(!hasWhisper)('acceptance 12: real local transcription', () => {
   })
 
   it('transcribes update_gpa.wav with base.en and makes no network call', async () => {
-    const engine = new WhisperCppEngine({ modelsDir: devModels, cliPath: cpuCli, threads: 8 })
+    const engine = new WhisperCppEngine({ modelsDir: devModels, cliPath: whisperCli!, threads: 8 })
     const ready = await engine.isReady()
     expect(ready.ready).toBe(true)
     const result = await engine.transcribe(updateGpaWav, {

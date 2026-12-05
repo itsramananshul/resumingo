@@ -1,15 +1,14 @@
 import { once } from 'node:events'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, sep } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
-import { findExecutable } from '../src/core/doctor/executable'
 import { startWebServer } from '../src/server'
 import { requestIdBytes, socketPath, speechHeaderBytes, uploadPath, type ServerMessage } from '../src/server/protocol'
 import type { AppEvent, IpcArgs, IpcChannel, IpcResponse } from '../src/shared/ipc'
 import type { RunState } from '../src/shared/run'
-import { packageDir, templatePath } from './fixtures'
+import { latexAvailable, packageDir, templatePath } from './fixtures'
 
 let directory: string
 let server: Awaited<ReturnType<typeof startWebServer>>
@@ -175,11 +174,37 @@ it('stores a file in the current workspace and rejects traversal names', async (
   const response = await upload('example.tex', 'approved sample')
   expect(response.status).toBe(201)
   const { path } = await response.json() as { path: string }
-  expect(relative(join(directory, 'workspace'), path).split(sep)).toEqual(['uploads', expect.stringMatching(/^\.resumingo-web-/), 'example.tex'])
+  const root = await realpath(join(directory, 'workspace'))
+  expect(relative(root, path).split(sep)).toEqual(['uploads', expect.stringMatching(/^\.resumingo-web-/), 'example.tex'])
   expect(await readFile(path, 'utf8')).toBe('approved sample')
 })
 
-it.skipIf(!await findExecutable('latexmk'))('completes a mock tailoring run through the web transport', async () => {
+it('reports missing LaTeX in Doctor and in the mock run', async () => {
+  const settings = { paths: { latexmk: join(directory, 'missing-latexmk'), pdflatex: join(directory, 'missing-pdflatex') } }
+  await writeFile(join(directory, 'workspace', 'settings.json'), JSON.stringify(settings))
+  const rpc = await connect()
+  const hint = process.platform === 'darwin' ? 'BasicTeX' : process.platform === 'linux' ? 'TeX Live' : 'MiKTeX'
+  const doctor = await rpc.invoke('doctor:run')
+  expect(doctor.checks.find(({ id }) => id === 'latexmk')).toMatchObject({
+    ok: false, fixHint: expect.stringContaining(hint)
+  })
+  await rpc.invoke('seed:propose', undefined)
+  const pending = await rpc.invoke('proposals:pending')
+  const approval = await rpc.invoke('proposals:approve', { ids: pending.map(({ id }) => id) })
+  expect(approval.applied.length).toBeGreaterThan(0)
+  const posting = await readFile(join(packageDir, '..', 'mock', 'fixtures', 'tql_job_description.txt'), 'utf8')
+  const { id } = await rpc.invoke('runs:create', { jobDescription: posting })
+  const run = await vi.waitFor(async () => {
+    const state = await rpc.invoke('runs:get', { id })
+    expect(state.status).toBe('failed')
+    return state
+  }, { timeout: 8_000 })
+  expect(run.steps.extract.status).toBe('done')
+  expect(run.error).toContain('latexmk executable was not found.')
+  expect(run.error).toContain(hint)
+}, 20_000)
+
+it.skipIf(!await latexAvailable('Web tailoring'))('completes a mock tailoring run through the web transport', async () => {
   const rpc = await connect()
   const { proposals } = await rpc.invoke('seed:propose', undefined)
   expect(proposals).toBeGreaterThan(0)

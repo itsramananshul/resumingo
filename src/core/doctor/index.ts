@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { CliCapability, DoctorCheck, DoctorReport, ResumeBody, Settings } from '../../shared/types'
 import { compileLatex } from '../latex'
-import { latexEnvironment } from '../latex/environment'
+import { latexEnvironment, latexInstallHint } from '../latex/environment'
 import { extractPdf, normalizePdfText } from '../pdf'
 import { runCommand } from '../process'
 import { renderBody } from '../resume/render'
@@ -69,7 +69,9 @@ async function modelCli(
   label: 'Claude' | 'Codex', command: string, mockDir?: string
 ): Promise<{ capability: CliCapability; version: DoctorCheck; flags: DoctorCheck }> {
   const id = label.toLowerCase()
-  const hint = 'Install ' + label + ' CLI or set the executable path in settings.json.'
+  const npmPackage = label === 'Claude' ? '@anthropic-ai/claude-code' : '@openai/codex'
+  const hint = 'Install ' + label + ' CLI with npm i -g ' + npmPackage +
+    ' and make it available on PATH, or set the executable path in settings.json.'
   const env: NodeJS.ProcessEnv = { ...process.env, DISABLE_TELEMETRY: '1', DISABLE_ERROR_REPORTING: '1' }
   const prefix = mockDir ? [join(mockDir, id + '-mock.mjs')] : []
   if (mockDir && process.versions.electron) env.ELECTRON_RUN_AS_NODE = '1'
@@ -105,11 +107,6 @@ export async function runDoctor(options: DoctorOptions): Promise<DoctorReport> {
 
   const { settings, packageDir } = options
   const env = await latexEnvironment()
-  const texHint = process.platform === 'darwin'
-    ? 'Install MacTeX (brew install --cask mactex-no-gui) and add /Library/TeX/texbin to PATH.'
-    : process.platform === 'linux'
-      ? 'Install TeX Live and latexmk with your distribution package manager and check PATH.'
-      : 'Install MiKTeX or TeX Live and make latexmk and Perl available on PATH.'
   const whisperHint = process.platform === 'darwin'
     ? 'Run brew install whisper.cpp and make whisper-cli available on PATH.'
     : process.platform === 'linux'
@@ -128,10 +125,11 @@ export async function runDoctor(options: DoctorOptions): Promise<DoctorReport> {
   publish(codex.version)
   publish(codex.flags)
   publish(check('git', 'Git', git.ok && !options.gitError, options.gitError || git.detail,
-    'Install Git and set your Git user.name and user.email. Reopen the workspace to initialize history.'))
-  publish(check('latexmk', 'latexmk', latexmk.ok, latexmk.detail, texHint))
+    (process.platform === 'darwin' && !git.ok ? 'Install Git with brew install git or xcode-select --install. ' : 'Make sure Git is available on PATH. ') +
+    'Set your Git user.name and user.email and reopen the workspace to initialize history.'))
+  publish(check('latexmk', 'latexmk', latexmk.ok, latexmk.detail, latexInstallHint))
   publish(check('pdflatex', 'pdflatex', pdflatex.ok, pdflatex.detail, process.platform === 'win32'
-    ? 'Install pdfLaTeX or set its path in settings.json.' : texHint))
+    ? 'Install pdfLaTeX or set its path in settings.json.' : latexInstallHint))
   publish(check('whisper_cli', 'whisper.cpp', Boolean(whisper), whisper ?? 'whisper-cli was not found.', whisperHint))
 
   const model = settings.voice.model
@@ -143,8 +141,8 @@ export async function runDoctor(options: DoctorOptions): Promise<DoctorReport> {
   const flags = { claude: claude.capability, codex: codex.capability }
   const compileHint = 'Check the LaTeX tools above and install the template packages in your TeX distribution.'
   if (!latexmk.ok || !pdflatex.ok) {
-    publish(check('baseline_pages', 'Baseline compile', false, 'LaTeX tools are unavailable.', compileHint))
-    publish(check('overleaf_parity', 'Baseline PDF text parity', false, 'Waiting on a successful baseline compile.', compileHint))
+    publish(check('baseline_pages', 'Baseline compile', false, 'LaTeX tools are unavailable.', latexInstallHint))
+    publish(check('overleaf_parity', 'Baseline PDF text parity', false, 'Waiting on a successful baseline compile.', latexInstallHint))
     return { checks, flags }
   }
 

@@ -10,6 +10,7 @@ const root = resolve(__dirname, '..')
 const baseline = join(root, 'package', 'templates', 'resume_baseline_full.tex')
 const fixture = join(root, 'mock', 'fixtures', 'tql_job_description.txt')
 const screenshots = process.env.RT_SCREENSHOTS && resolve(process.env.RT_SCREENSHOTS)
+const licenseOnly = process.argv.includes('--license') || process.env.RT_SMOKE_LICENSE === '1'
 
 async function launch(scenario = 'normal') {
   const sandbox = await fs.mkdtemp(join(tmpdir(), 'rt-electron-smoke-'))
@@ -19,7 +20,8 @@ async function launch(scenario = 'normal') {
     await Promise.all([fs.mkdir(modelDir, { recursive: true }), fs.mkdir(scratch)])
     await fs.copyFile(join(root, 'resources', 'whisper', 'dev-models', 'ggml-base.en.bin'), join(modelDir, 'ggml-base.en.bin'))
     const env = { ...process.env, ELECTRON_RENDERER_URL: '', RESUME_TAILOR_MOCK: '1', RESUME_TAILOR_FAKE_AUDIO: '1',
-      RT_MOCK_SCENARIO: scenario, RT_MOCK_DELAY_MS: screenshots ? '2200' : '0',
+      RT_MOCK_SCENARIO: scenario, RT_MOCK_DELAY_MS: screenshots && !licenseOnly ? '2200' : '0',
+      RT_SMOKE_LICENSE: licenseOnly ? '1' : '0',
       RESUME_TAILOR_WORKSPACE: join(sandbox, 'workspace'), RESUME_TAILOR_MODEL_DIR: modelDir,
       TEMP: scratch, TMP: scratch, TMPDIR: scratch }
     delete env.ELECTRON_RUN_AS_NODE
@@ -137,10 +139,10 @@ async function checkApp() {
         if (!document.querySelector('[role=dialog]') && !document.activeElement.closest('[aria-label="Assistant chat"]')) document.activeElement.blur();
       })()`)
     }
-    for (const [width, height] of [[1280, 800], [1024, 700]]) {
+    for (const [width, height] of licenseOnly ? [[1280, 800]] : [[1280, 800], [1024, 700]]) {
       window.setContentSize(width, height)
       await ready(`innerWidth === ${width} && innerHeight === ${height}`, 'Viewport ' + width)
-      for (const theme of ['dark', 'light']) {
+      for (const theme of licenseOnly ? ['dark'] : ['dark', 'light']) {
         if (await evaluate('document.documentElement.dataset.theme') !== theme) await click('Switch to ' + theme + ' theme')
         if (prepare) await prepare()
         await evaluate('document.fonts.ready.then(() => new Promise(requestAnimationFrame)).then(() => new Promise(requestAnimationFrame))')
@@ -152,11 +154,42 @@ async function checkApp() {
     }
     window.setContentSize(1280, 800)
     if (await evaluate('document.documentElement.dataset.theme') !== 'dark') await click('Switch to dark theme')
-    console.log('Captured ' + name + ' (both sizes and themes)')
+    console.log('Captured ' + name + (licenseOnly ? ' (dark, 1280x800)' : ' (both sizes and themes)'))
   }
 
   await heading('Runs')
   await ready('!!(' + button('Import seed profile') + ')')
+  if (licenseOnly) {
+    const about = await invoke('app:about')
+    assert.equal(about.licenseText, await fs.readFile(join(root, 'LICENSE'), 'utf8'))
+    assert.equal(about.commercialMarkdown, await fs.readFile(join(root, 'COMMERCIAL.md'), 'utf8'))
+    const licenseLink = 'document.querySelector(\'a[href="#settings/license"]\')'
+    await ready('Boolean(' + licenseLink + ')', 'Welcome license link')
+    await evaluate(licenseLink + '.click()')
+    await heading('License text', 'h2')
+    await navigate('runs')
+    await click('Dismiss license notice')
+    await waitFor('License notice dismissal saved', async () => (await invoke('settings:get')).license_notice_dismissed)
+    await ready('!(' + licenseLink + ')', 'License notice dismissed')
+    const reloaded = new Promise((done) => contents.once('did-finish-load', done))
+    contents.reload()
+    await reloaded
+    await heading('Runs')
+    await ready('!!(' + button('Import seed profile') + ')')
+    assert.equal(await evaluate('Boolean(' + licenseLink + ')'), false)
+
+    await click('Keyboard shortcuts')
+    await ready(dialogOpen)
+    await evaluate('Promise.all(document.querySelector("[role=dialog]").getAnimations().map((animation) => animation.finished))')
+    await capture('about')
+    await evaluate(licenseLink + '.click()')
+    await heading('About Resumingo', 'h2')
+    await ready('!' + dialogOpen)
+    assert.equal(await evaluate('document.querySelector(\'[aria-labelledby="license-text-heading"]\').textContent'), about.licenseText)
+    await capture('license')
+    console.log('License screen and notice smoke test passed.')
+    return
+  }
   await capture('welcome')
 
   await click('Import seed profile')
@@ -656,5 +689,5 @@ if (process.type === 'browser') {
     require('electron').app.exit(1)
   })
 } else {
-  launch().then(() => screenshots && launch('deadlock')).catch((error) => { console.error(error); process.exitCode = 1 })
+  launch().then(() => screenshots && !licenseOnly && launch('deadlock')).catch((error) => { console.error(error); process.exitCode = 1 })
 }

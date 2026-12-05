@@ -118,6 +118,25 @@ async function connect() {
   }
 }
 
+it('serves app:about over the shared web transport', async () => {
+  const { invoke } = await connect()
+  const root = dirname(packageDir)
+  const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+  const about = await invoke('app:about')
+  expect(about).toMatchObject({
+    name: 'Resumingo',
+    version: manifest.version,
+    licenseText: await readFile(join(root, 'LICENSE'), 'utf8'),
+    commercialMarkdown: await readFile(join(root, 'COMMERCIAL.md'), 'utf8')
+  })
+  expect(about.thirdParty.map(({ name }) => name).sort()).toEqual([...Object.keys(manifest.dependencies), 'whisper.cpp'].sort())
+  expect(about.thirdParty).toEqual(expect.arrayContaining([
+    { name: 'monaco-editor', version: manifest.dependencies['monaco-editor'], license: 'MIT' },
+    { name: 'pdfjs-dist', version: manifest.dependencies['pdfjs-dist'], license: 'Apache-2.0' },
+    { name: 'whisper.cpp', version: '1.9.6', license: 'MIT' }
+  ]))
+})
+
 it('requires the token on uploads and the socket and restricts requests to the app origin', async () => {
   const noToken = new URL(endpoint)
   noToken.search = ''

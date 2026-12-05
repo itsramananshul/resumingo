@@ -30,6 +30,7 @@
     "pretest": "node scripts/third-party-notices.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "predist": "node scripts/prepare-nsis-license.mjs",
     "dist": "npm run build && electron-builder --win nsis",
     "postinstall": "node src/server/install-electron.cjs",
     "prepack": "npm run build"
@@ -45,6 +46,7 @@
     },
     "files": [
       "out/**",
+      "!out/nsis-license.txt",
       "!**/*.map"
     ],
     "extraResources": [
@@ -89,7 +91,8 @@
       "icon": "build/icon.png"
     },
     "nsis": {
-      "license": "LICENSE",
+      "oneClick": false,
+      "license": "out/nsis-license.txt",
       "artifactName": "Resumingo Setup ${version}.exe",
       "installerIcon": "build/icon.ico",
       "shortcutName": "Resumingo",

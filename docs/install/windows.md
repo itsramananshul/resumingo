@@ -51,11 +51,10 @@ pdflatex --enable-installer -interaction=nonstopmode -halt-on-error "-output-dir
 
 ## Get the desktop app
 
-If **Releases** on GitHub lists a Windows installer, download and run the `Resumingo Setup *.exe` asset. Otherwise, copy the HTTPS URL from **Code > HTTPS** on the GitHub repository page and build it in PowerShell.
+Build the installer from source in PowerShell. Use `npm.cmd` rather than `npm`, because the default PowerShell script policy blocks `npm.ps1`.
 
 ```powershell
-$repoUrl = Read-Host 'Paste the repository HTTPS clone URL'
-git clone $repoUrl resumingo
+git clone https://github.com/itsramananshul/resumingo.git
 cd resumingo
 npm.cmd install
 node scripts/fetch-whisper.mjs

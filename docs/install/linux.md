@@ -77,12 +77,8 @@ Launch Resumingo from that shell. For future sessions, add the absolute `build/b
 
 ## Start Resumingo
 
-Copy the HTTPS URL from **Code > HTTPS** on the GitHub repository page.
-
 ```sh
-printf 'Paste the repository HTTPS clone URL, then press Enter: '
-IFS= read -r repo_url
-git clone "$repo_url" resumingo
+git clone https://github.com/itsramananshul/resumingo.git
 cd resumingo
 npm install
 npm run web

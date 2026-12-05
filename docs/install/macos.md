@@ -15,7 +15,7 @@ With [Homebrew](https://brew.sh/) set up, run the following in Terminal.
 
 ```sh
 brew install node git
-brew install --cask claude-code
+npm install -g @anthropic-ai/claude-code
 npm install -g @openai/codex
 claude auth login
 codex login
@@ -40,7 +40,7 @@ brew install --cask basictex
 sudo /Library/TeX/texbin/tlmgr install latexmk fontawesome5 titlesec enumitem fancyhdr preprint qrcode pgf psnfss marvosym babel-english geometry hyperref tools graphics cm-super
 ```
 
-BasicTeX supplies the core LaTeX and pdfTeX files, including `fontenc`, `latexsym`, and `glyphtounicode.tex`. In the extra package list, `preprint` supplies `fullpage`, `pgf` supplies TikZ, `psnfss` supplies `mathptmx`, `tools` supplies `tabularx`, `multicol`, and `verbatim`, and `graphics` supplies `color` and `graphicx`. See the [template](../../package/templates/resume_template.tex) for the imports. The BasicTeX install needs a hands-on check.
+BasicTeX supplies the core LaTeX and pdfTeX files, including `fontenc`, `latexsym`, and `glyphtounicode.tex`. In the extra package list, `preprint` supplies `fullpage`, `pgf` supplies TikZ, `psnfss` supplies `mathptmx`, `tools` supplies `tabularx`, `multicol`, and `verbatim`, and `graphics` supplies `color` and `graphicx`. See the [template](../../package/templates/resume_template.tex) for the imports.
 
 Open a new Terminal window after installing either distribution. If the commands are still missing, add `export PATH="/Library/TeX/texbin:$PATH"` to your shell profile and reopen Terminal.
 
@@ -60,12 +60,8 @@ command -v whisper-cli
 
 ## Start Resumingo
 
-Copy the HTTPS URL from **Code > HTTPS** on the GitHub repository page.
-
 ```sh
-printf 'Paste the repository HTTPS clone URL, then press Enter: '
-IFS= read -r repo_url
-git clone "$repo_url" resumingo
+git clone https://github.com/itsramananshul/resumingo.git
 cd resumingo
 npm install
 npm run web
@@ -84,7 +80,7 @@ npm run build
 CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dmg
 ```
 
-Open the DMG in `dist/` and copy the app to Applications. The local build has no Developer ID signature or notarization. If Gatekeeper blocks it, open it once, then use **System Settings > Privacy & Security > Open Anyway** for the build you trust. The DMG build and Gatekeeper flow still need hands-on verification. [Apple Gatekeeper instructions](https://support.apple.com/en-us/102445)
+Open the DMG in `dist/` and copy the app to Applications. The local build has no Developer ID signature or notarization. If Gatekeeper blocks it, open it once, then use **System Settings > Privacy & Security > Open Anyway** for the build you trust. [Apple Gatekeeper instructions](https://support.apple.com/en-us/102445)
 
 ## Update or uninstall
 

@@ -12,15 +12,14 @@ Resumingo tailors your resume to a job posting using facts from your own profile
 
 ## Quick start
 
-Install Git and LaTeX, then sign in to Claude Code and Codex. The guides below have the commands for each OS. To build from source, copy the HTTPS URL from **Code > HTTPS** on the GitHub repository page. Open **Doctor** after you launch to check your setup.
+Install Git and LaTeX, then sign in to Claude Code and Codex. The guides below have the commands for each OS. Open **Doctor** after you launch to check your setup.
 
 ### Windows desktop
 
-Download `Resumingo Setup *.exe` when available under **Releases** on GitHub, or build it from the source checkout with Node.js 22.12 or newer.
+Build the installer from source with Node.js 22.12 or newer.
 
 ```powershell
-$repoUrl = Read-Host 'Paste the repository HTTPS clone URL'
-git clone $repoUrl resumingo
+git clone https://github.com/itsramananshul/resumingo.git
 cd resumingo
 npm.cmd install
 node scripts/fetch-whisper.mjs
@@ -34,9 +33,7 @@ Run the setup file in `dist\`. [Windows install guide](docs/install/windows.md)
 Install the prerequisites in the [macOS install guide](docs/install/macos.md), then run these commands in Terminal.
 
 ```sh
-printf 'Paste the repository HTTPS clone URL, then press Enter: '
-IFS= read -r repo_url
-git clone "$repo_url" resumingo
+git clone https://github.com/itsramananshul/resumingo.git
 cd resumingo
 npm install
 npm run web
@@ -47,9 +44,7 @@ npm run web
 Install the prerequisites for your distribution in the [Linux install guide](docs/install/linux.md), then run these commands.
 
 ```sh
-printf 'Paste the repository HTTPS clone URL, then press Enter: '
-IFS= read -r repo_url
-git clone "$repo_url" resumingo
+git clone https://github.com/itsramananshul/resumingo.git
 cd resumingo
 npm install
 npm run web

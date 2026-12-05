@@ -61,6 +61,8 @@ export interface ModelRunOptions {
   logDir?: string
   /** Short file-safe name for the log files, for example "round2_review". */
   label?: string
+  /** Return a validation issue for an otherwise schema-valid response to trigger the same retry. */
+  validateOutput?: (output: unknown) => string | undefined
 }
 
 export interface ModelResult<T = unknown> {

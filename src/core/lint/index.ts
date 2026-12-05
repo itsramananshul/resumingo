@@ -4,7 +4,7 @@ import { expandKeyword, normalize, phraseRegex } from '../ats/normalize'
 import { extractNumbers } from '../import/seed'
 import { bodyBullets } from '../resume/body-paths'
 import type { Workspace } from '../workspace'
-import { readTailoringMaterial } from './material'
+import { materialQuotes, readTailoringMaterial } from './material'
 
 export interface LintViolation {
   severity: 'blocking' | 'major' | 'minor'
@@ -65,7 +65,7 @@ export function lint(body: ResumeBody, context: LintContext): LintViolation[] {
   const includedTerms = new Set(gapChoices.map(normalize))
   const factChecks = strictness !== 'none'
   const sources = [...(material?.bodies ?? []), ...(baselineBody ? [baselineBody] : [])]
-  const userText = [...(material?.texts ?? []), ...facts.flatMap(({ text, sources }) => [text, ...sources.map(({ quote }) => quote)]),
+  const userText = [...(material?.texts ?? []), ...facts.flatMap(({ text, sources }) => [text, ...materialQuotes(sources)]),
     ...sources.flatMap((source) => renderableStrings(source, bodyBullets(source)).map(([, text]) => text)),
     ...sources.flatMap(({ summary }) => summary ? [summary.text] : []), ...inventoryTerms(skills)].join('\n')
   const protectedClaims = [...facts.map(({ text }) => text),

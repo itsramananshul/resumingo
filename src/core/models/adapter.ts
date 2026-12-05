@@ -192,13 +192,15 @@ export abstract class CliAdapter implements ModelAdapter {
         const envelope = (schemaName === 'assistant_turn' || schemaName === 'fact_proposals') &&
           payload && typeof payload === 'object' && 'proposals' in payload && Array.isArray(payload.proposals)
           ? { ...payload, proposals: [] } : payload
-        if (!decoded.issue && schema.validate(envelope)) {
+        const issue = decoded.issue ?? (schema.validate(envelope)
+          ? options.validateOutput?.(payload)
+          : ajv.errorsText(schema.validate.errors, { separator: '\n' }))
+        if (issue === undefined) {
           json = decoded.json as T
           durationMs = elapsed()
           return { json, raw, durationMs, sessionId, adapter: this.name, promptText }
         }
 
-        const issue = decoded.issue ?? ajv.errorsText(schema.validate.errors, { separator: '\n' })
         if (retryIssue !== undefined) throw new ModelCallError('Invalid model output. ' + issue, 'invalid_output', raw)
         retryIssue = issue
         if (invocation.outputPath) await rm(invocation.outputPath, { force: true })

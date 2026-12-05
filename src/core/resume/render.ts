@@ -32,40 +32,42 @@ export function renderBody(body: ResumeBody): string {
   }
 
   const e = body.education;
-  out.push("%-----------EDUCATION-----------");
-  out.push("\\section{Education}");
-  out.push("  \\resumeSubHeadingListStart");
-  out.push("    \\resumeSubheading");
-  out.push(`      {${esc(e.school)}}{${esc(e.location)}}`);
-  out.push(`      {${esc(e.degree_line)}}{${esc(e.date)}}`);
-  if (e.bullets?.length) {
-    out.push("      \\resumeItemListStart");
-    e.bullets.forEach((b) => out.push(item(b, "        ")));
-    out.push("      \\resumeItemListEnd");
-  }
-  out.push("  \\resumeSubHeadingListEnd");
-  out.push("");
-
-  out.push("%-----------EXPERIENCE-----------");
-  out.push("\\section{Experience}");
-  if (body.experience.length) {
+  if ([e.school, e.location, e.degree_line, e.date].some((value) => value.trim()) || e.bullets?.length) {
+    out.push("%-----------EDUCATION-----------");
+    out.push("\\section{Education}");
     out.push("  \\resumeSubHeadingListStart");
-    out.push("");
-  }
-  for (const x of body.experience) {
-    out.push(`    %-----------${x.org.replace(/[^A-Za-z0-9 ]/g, "")}-----------`);
     out.push("    \\resumeSubheading");
-    out.push(`      {${esc(x.org)}}{${esc(x.location)}}`);
-    out.push(`      {${esc(x.title)}}{${esc(x.dates)}}`);
-    if (x.bullets.length) {
+    out.push(`      {${esc(e.school)}}{${esc(e.location)}}`);
+    out.push(`      {${esc(e.degree_line)}}{${esc(e.date)}}`);
+    if (e.bullets?.length) {
       out.push("      \\resumeItemListStart");
-      x.bullets.forEach((b) => out.push(item(b, "        ")));
+      e.bullets.forEach((b) => out.push(item(b, "        ")));
       out.push("      \\resumeItemListEnd");
     }
+    out.push("  \\resumeSubHeadingListEnd");
     out.push("");
   }
-  if (body.experience.length) out.push("  \\resumeSubHeadingListEnd");
-  out.push("");
+
+  if (body.experience.length) {
+    out.push("%-----------EXPERIENCE-----------");
+    out.push("\\section{Experience}");
+    out.push("  \\resumeSubHeadingListStart");
+    out.push("");
+    for (const x of body.experience) {
+      out.push(`    %-----------${x.org.replace(/[^A-Za-z0-9 ]/g, "")}-----------`);
+      out.push("    \\resumeSubheading");
+      out.push(`      {${esc(x.org)}}{${esc(x.location)}}`);
+      out.push(`      {${esc(x.title)}}{${esc(x.dates)}}`);
+      if (x.bullets.length) {
+        out.push("      \\resumeItemListStart");
+        x.bullets.forEach((b) => out.push(item(b, "        ")));
+        out.push("      \\resumeItemListEnd");
+      }
+      out.push("");
+    }
+    out.push("  \\resumeSubHeadingListEnd");
+    out.push("");
+  }
 
   if (body.projects?.length) {
     out.push("%-----------PROJECTS-----------");
@@ -107,10 +109,12 @@ export function renderBody(body: ResumeBody): string {
     out.push("");
   }
 
-  out.push("%-----------TECHNICAL SKILLS-----------");
-  out.push("\\section{Technical Skills}");
-  kv(body.skills);
-  out.push(" \\vspace{-2pt}");
-  out.push("");
+  if (body.skills.length) {
+    out.push("%-----------TECHNICAL SKILLS-----------");
+    out.push("\\section{Technical Skills}");
+    kv(body.skills);
+    out.push(" \\vspace{-2pt}");
+    out.push("");
+  }
   return out.join("\n") + "\n";
 }

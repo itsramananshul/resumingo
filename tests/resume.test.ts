@@ -72,6 +72,26 @@ describe('resume rendering and parsing', () => {
     expect(parseBody(renderBody(body).replace(/\n/g, '\r\n'))).toEqual(withoutFacts(body))
   })
 
+  it('omits empty sections and leaves entries without bullets outside nested lists', async () => {
+    const body = await baselineBody()
+    body.education = { school: '', location: '', degree_line: '', date: '', bullets: [] }
+    body.experience = []
+    body.projects = []
+    body.skills = []
+    body.awards = []
+    expect(renderBody(body).trim()).toBe('')
+
+    const base = await baselineBody()
+    body.education = { ...base.education, bullets: [] }
+    body.experience = [{ ...base.experience[0], bullets: [] }]
+    body.projects = [{ ...base.projects[0], bullets: [] }]
+    const tex = renderBody(body)
+    for (const heading of ['Education', 'Experience', 'Projects']) expect(tex).toContain('\\section{' + heading + '}')
+    expect(tex).not.toMatch(/\\resumeItemList(?:Start|End)|\\begin\{itemize\}/)
+    expect(tex.match(/\\resumeSubheading\b/g)).toHaveLength(2)
+    expect(tex.match(/\\item\b/g)).toHaveLength(1)
+  })
+
   it('finds the locked ranges in a template saved from an imported Base', async () => {
     const original = (await fixtureText('resume_baseline_full.tex')).replace(/\r?\n/g, '\r\n')
     const template = templateFromResume(original)

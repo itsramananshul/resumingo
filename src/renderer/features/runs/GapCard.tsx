@@ -6,7 +6,7 @@ export function GapCard({ match, busy, onAnswer }: { match: RunMatch; busy: bool
   const [selected, setSelected] = useState<string[]>([])
   return <section aria-label="Missing job keywords" className="mt-3 space-y-2 rounded-md border border-warn/40 bg-panel px-3 py-2">
     <h2 className="text-sm font-semibold">Best achievable without these is {match.best}%</h2>
-    <p className="text-sm text-muted">The job asks for these keywords, which are missing from your material. Include them on this run?s resume?</p>
+    <p className="text-sm text-muted">The job asks for these keywords, which are missing from your material. Include them on this run’s resume?</p>
     <fieldset disabled={busy} className="max-h-36 overflow-auto">
       <legend className="sr-only">Keywords to include</legend>
       <div className="flex flex-wrap gap-x-4">

@@ -119,7 +119,7 @@ function StrategyCard({ strategy, busy, onAnswer }: {
   const needsAnswers = strategy.conflicts.some(({ answer }) => !answer)
   const name = { claude: 'Claude', codex: 'Codex', opencode: 'OpenCode' }[strategy.adapter]
   return <Card className="mb-3 space-y-3 p-3">
-    <h2 className="text-sm font-semibold">{name}?s strategy</h2>
+    <h2 className="text-sm font-semibold">{name}'s strategy</h2>
     <p className="whitespace-pre-wrap break-words text-sm text-muted">{strategy.plan}</p>
     {needsAnswers && <form className="space-y-2 border-t border-border pt-2" onSubmit={(event) => {
       event.preventDefault()
@@ -130,7 +130,7 @@ function StrategyCard({ strategy, busy, onAnswer }: {
         const field = id + '-' + index
         return <div key={field} className="space-y-1">
           <label htmlFor={field} className="block text-sm">{question}</label>
-          <p className="text-xs text-muted">{options.join(' ? ')}</p>
+          <p className="text-xs text-muted">{options.join(' · ')}</p>
           <Input id={field} name={field} list={field + '-options'} required value={answers[index]}
             onChange={(event) => setAnswers((values) => values.map((value, position) => position === index ? event.target.value : value))} />
           <datalist id={field + '-options'}>
@@ -167,7 +167,7 @@ function RoundCard({ round, active }: { round: DebateRound; active: boolean }) {
           tone={round.rewrite.verdict === 'approve' && round.rewrite.unchanged ? 'approve' : 'rewrite'}>
           <p className="break-words text-sm text-foreground/90">{round.rewrite.note}</p>
           {!!round.lint.length && <ul className="mt-2 space-y-1 text-xs text-muted">
-            {round.lint.map(({ where, rule, detail }, index) => <li key={index} className="break-words">{where} ? {rule} ? {detail}</li>)}
+            {round.lint.map(({ where, rule, detail }, index) => <li key={index} className="break-words">{where} · {rule} · {detail}</li>)}
           </ul>}
         </Message>}
         {!round.rewrite && round.draft && (
@@ -323,15 +323,15 @@ function summarizeBody(body: RunState['body']): string {
   const parts: string[] = []
   if (body.summary) parts.push(body.summary.text)
   const education = body.education
-  parts.push([education.school, education.location, education.degree_line, education.date].filter(Boolean).join(' ? '))
-  for (const bullet of education.bullets) parts.push('? ' + bullet.text)
+  parts.push([education.school, education.location, education.degree_line, education.date].filter(Boolean).join(' · '))
+  for (const bullet of education.bullets) parts.push('• ' + bullet.text)
   for (const exp of body.experience) {
-    parts.push([exp.org, exp.title, exp.location, exp.dates].filter(Boolean).join(' ? '))
-    for (const bullet of exp.bullets) parts.push('? ' + bullet.text)
+    parts.push([exp.org, exp.title, exp.location, exp.dates].filter(Boolean).join(' · '))
+    for (const bullet of exp.bullets) parts.push('• ' + bullet.text)
   }
   for (const project of body.projects) {
-    parts.push([project.name, project.subtitle, project.date].filter(Boolean).join(' ? '))
-    for (const bullet of project.bullets) parts.push('? ' + bullet.text)
+    parts.push([project.name, project.subtitle, project.date].filter(Boolean).join(' · '))
+    for (const bullet of project.bullets) parts.push('• ' + bullet.text)
   }
   parts.push(...body.awards.map(({ label, text }) => label + ': ' + text))
   parts.push(...body.skills.map(({ label, items }) => label + ': ' + items))

@@ -129,7 +129,7 @@ describe('workspace linter', () => {
 })
 
 describe('resume strictness', () => {
-  it('uses resume text, notes and user chats in own_facts and records supplied fact IDs without requiring them', async () => {
+  it('uses resume text and notes while excluding raw chat from own_facts evidence', async () => {
     const resume = join(temp, 'resumes', 'earlier', 'versions', 'v1')
     await mkdir(resume, { recursive: true })
     await Promise.all([
@@ -138,15 +138,18 @@ describe('resume strictness', () => {
       writeFile(join(temp, 'chat', 'added.jsonl'), '{"role":"user","text":"Logged 2135 jobs."}\n{"role":"assistant","text":"Maybe 98632 jobs."}\n')
     ])
     const body = structuredClone(baseline)
-    body.experience[0].bullets[0] = { text: 'Built a service that handled 4321 users, 643 orders and 2135 jobs.', facts: [] }
+    body.experience[0].bullets[0] = { text: 'Built a service that handled 4321 users and 643 orders.', facts: [] }
     body.skills[0].items += ', C#'
     expect(await lintWorkspace(body, workspace, { baselineBody: baseline })).toEqual([])
-    body.experience[0].bullets[0].text += ' Filled 98632 requests.'
+    body.experience[0].bullets[0].text += ' Logged 2135 jobs and filled 98632 requests.'
     body.experience[0].org = 'Invented Company'
     body.education.school = 'Invented School'
     body.education.degree_line = 'Doctorate in Chemistry'
-    expect((await lintWorkspace(body, workspace, { baselineBody: baseline })).map(({ rule }) => rule)).toEqual(
-      expect.arrayContaining(['unknown_number', 'title_mismatch', 'unknown_school', 'unknown_degree']))
+    const violations = await lintWorkspace(body, workspace, { baselineBody: baseline })
+    expect(violations.filter(({ rule }) => rule === 'unknown_number').map(({ detail }) => detail)).toEqual([
+      'Number 2135 is not supported by your material.', 'Number 98632 is not supported by your material.'
+    ])
+    expect(violations.map(({ rule }) => rule)).toEqual(expect.arrayContaining(['title_mismatch', 'unknown_school', 'unknown_degree']))
   })
 
   it('requires fact IDs only under strict checking', async () => {

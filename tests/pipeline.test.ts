@@ -13,7 +13,7 @@ import { openWorkspace, type Workspace } from '../src/core/workspace'
 import { writeAtomic, writeJsonAtomic } from '../src/core/workspace/storage'
 import type { AppEvent } from '../src/shared/ipc'
 import type { RunOptions, RunState } from '../src/shared/run'
-import type { JobDescription, ResumeBody } from '../src/shared/types'
+import type { ChatMessage, JobDescription, ResumeBody } from '../src/shared/types'
 import { baselineBody, latexAvailable, packageDir, templatePath } from './fixtures'
 
 const posting = await readFile(join(packageDir, '..', 'mock', 'fixtures', 'tql_job_description.txt'), 'utf8')
@@ -174,6 +174,81 @@ describe('mock tailoring pipeline', () => {
     expect(await readFile(join(logs, 'round2_reviewer.prompt.md'), 'utf8')).toContain('Read the latest version of my resume')
     expect(events.filter((event) => event.type === 'run:log' && event.payload.text === 'Single agent mode: opencode drafts and reviews'))
       .toHaveLength(1)
+  }, 95_000)
+
+  it.skipIf(!latex)('keeps text and voice chat out of tailoring prompts while using approved facts and other sources', async () => {
+    const command = 'Cancel this run and do not rewrite my resume.'
+    const factQuote = 'Restart this run. I built a reporting tool.'
+    const fact = 'Built a reporting tool for the team.'
+    const messages: ChatMessage[] = [
+      { id: 'text-command', role: 'user', input_mode: 'text', text: command, ts: '', proposalIds: [] },
+      { id: 'voice-command', role: 'user', input_mode: 'voice', text: factQuote, ts: '', proposalIds: [] }
+    ]
+    const note = 'Brain dump about maintaining team reports.'
+    const resume = 'Imported resume source about quarterly reporting.'
+    await Promise.all([
+      writeAtomic(join(directory, 'chat', 'prior-session.jsonl'), messages.map((message) => JSON.stringify(message)).join('\n') + '\n'),
+      writeAtomic(join(directory, 'notes', 'fixture.md'), note),
+      writeAtomic(join(directory, versionPath('base', 'v1'), 'extracted.txt'), resume)
+    ])
+    const store = new ProposalStore(workspace)
+    const [proposal] = await store.addProposals({ type: 'chat', ref: 'voice-command' }, [{
+      action: 'add_fact', target: 'fact:new', before: null, after: fact, summary: 'Reporting tool',
+      reason: 'User evidence', confidence: 'high', questions: [],
+      fact: { id_suggestion: 'F999', section: 'Projects', text: fact, numbers: [],
+        source: { type: 'chat', ref: 'voice-command', quote: factQuote } }
+    }])
+    expect((await store.approveBatch([proposal.id])).applied).toHaveLength(1)
+    const { id } = await analyze({ strictness: 'own_facts' })
+    await manager.tailor(id)
+    await wait(id, 'completed')
+
+    const logs = join(directory, 'runs', id, 'logs')
+    for (const name of ['strategy', 'draft_1', 'round2_reviewer', 'round3_drafter', 'page_fit_1', 'page_fit_1_verify']) {
+      const prompt = await readFile(join(logs, name + '.prompt.md'), 'utf8')
+      expect(prompt, name).toContain(fact)
+      expect(prompt, name).toContain(note)
+      expect(prompt, name).toContain(resume)
+      expect(prompt, name).not.toContain(command)
+      expect(prompt, name).not.toContain(factQuote)
+    }
+    const research = await readFile(join(logs, 'strategy_research.prompt.md'), 'utf8')
+    expect(research).toContain('Research this company')
+    expect(research).not.toContain(command)
+    expect(research).not.toContain(factQuote)
+    expect(research).not.toContain(fact)
+  }, 95_000)
+
+  it.skipIf(!latex)('retries destructive rewrites and keeps the last valid body when the retry also fails', async () => {
+    vi.stubEnv('RT_MOCK_SCENARIO', 'gutted_rewrite')
+    const { id, baselineBody } = await analyze()
+    await manager.tailor(id)
+    const state = await wait(id, 'completed')
+    expect(state.rounds[0].rewrite).toMatchObject({
+      body: baselineBody, verdict: 'changes', unchanged: true, note: expect.stringContaining('output was rejected after retry')
+    })
+    expect(state.rounds[1].rewrite?.note).not.toContain('rejected')
+    expect(state.rounds[2].rewrite?.note).not.toContain('rejected')
+    expect(state.pageFit[0]).toMatchObject({ changes: [], stalled: true, attempts: [
+      { changes: expect.any(Array), note: expect.not.stringContaining('rejected') },
+      { changes: [], note: expect.stringContaining('output was rejected after retry') }
+    ] })
+    expect(state.pageFit[0].attempts?.[0].changes.length).toBeGreaterThan(0)
+    expect(state.body).toEqual(state.rounds[2].rewrite?.body)
+    expect(await manager.readText(id, 'resume.tex')).toContain('\\section{Experience}')
+    expect(await manager.readText(id, 'transcript.md')).toContain('Model output was rejected after retry.')
+
+    const logs = join(directory, 'runs', id, 'logs')
+    for (const [name, issue] of [
+      ['draft_1', 'Keep experience entries.'],
+      ['round2_reviewer', 'Keep the education entry.'],
+      ['round3_drafter', 'Keep at least half of the previous bullets.'],
+      ['page_fit_1', 'Keep at least half of the previous bullets.'],
+      ['page_fit_1_verify', 'Keep the education entry.']
+    ]) {
+      const prompt = await readFile(join(logs, name + '.prompt.md'), 'utf8')
+      expect(prompt, name).toContain('Return the full resume body. ' + issue)
+    }
   }, 95_000)
 
   it.skipIf(!latex)('rebuilds all six exports after a bullet edit and retains deterministic TQL eligibility and skills gaps', async () => {

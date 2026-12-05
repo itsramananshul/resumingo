@@ -165,6 +165,22 @@ export function responseFixture(name, type, round, scenario, promptText) {
   if (type === "strategy" && scenario === "strategy_conflict") {
     return { ...fixture, conflicts: [{ question: "Which project total is current?", options: ["40 tickets", "45 tickets"] }] };
   }
+  if (scenario === "gutted_rewrite") {
+    if (type === "draft") {
+      return { body: { ...fixture, experience: [] }, verdict: "approve", note: "I removed the experience section." };
+    }
+    const retry = promptText.includes("The previous response failed validation.");
+    const missingEducation = (type === "review" && round === 2 && !retry) || (type === "page_fit_verifier" && round === 1);
+    const missingBullets = (type === "revise" && round === 3 && !retry) || (type === "page_fit" && round === 1);
+    if (missingEducation || missingBullets) {
+      const body = currentBody(promptText);
+      if (missingEducation) body.education = { school: "", location: "", degree_line: "", date: "", bullets: [] };
+      else if (retry) body.experience[0].bullets.pop();
+      else for (const entry of [body.education, ...body.experience, ...body.projects]) entry.bullets = [{ text: "", facts: [] }];
+      const result = { body, verdict: "approve", note: "I edited the resume." };
+      return type === "page_fit" || type === "page_fit_verifier" ? { ...result, changes: [], knob_changes: [] } : result;
+    }
+  }
   if (type === "draft") {
     return { body: keepRunAnswers(fixture, promptText), verdict: scenario === "deadlock" || scenario === "long_debate" ? "changes" : "approve",
       note: "I rewrote the resume to lead with the strongest evidence for this role." };

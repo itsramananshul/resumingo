@@ -28,7 +28,7 @@ export function LayoutView({ state, busy, onContinue, onEdit, onAccept }: {
           <h3 className="font-medium">Layout warnings</h3>
           <ul className="list-disc space-y-1 pl-5">
             {layout.orphans.map(({ path, page, line }, index) => <li key={path + page + index} className="break-words">
-              Orphan line on page {page} ({path}) ?{line}?
+              Orphan line on page {page} ({path}) “{line}”
             </li>)}
             {layout.freeLinesAtBottom.filter(({ lines }) => lines > 0).map(({ page, lines }) => <li key={page}>
               {lines} free {lines === 1 ? 'line' : 'lines'} at the bottom of page {page}
@@ -40,7 +40,7 @@ export function LayoutView({ state, busy, onContinue, onEdit, onAccept }: {
       <h2 className="text-sm font-semibold">Page fit history</h2>
       {state.pageFit.length === 0 && <p className="text-sm text-muted">No page fit passes yet.</p>}
       {state.pageFit.map((round) => <Card key={round.round} className="space-y-2 p-3">
-        <h3 className="text-sm font-semibold">{round.kind === 'readability' ? 'Readability review' : 'Round '+ round.round}{round.pagesAfter !== undefined ? ' ? ' + round.pagesAfter + ' candidate page(s)' : ''}</h3>
+        <h3 className="text-sm font-semibold">{round.kind === 'readability' ? 'Readability review' : 'Round '+ round.round}{round.pagesAfter !== undefined ? ' · ' + round.pagesAfter + ' candidate page(s)' : ''}</h3>
         {round.match && <p className="text-xs text-muted">Candidate ATS match {round.match.rate}%</p>}
         {round.strategy && <p className="text-xs text-muted">{round.strategy}</p>}
         {round.problems.map((problem) => <p key={problem} className="text-xs text-muted">{problem}</p>)}
@@ -51,12 +51,12 @@ export function LayoutView({ state, busy, onContinue, onEdit, onAccept }: {
             {attempt.note && <p className="break-words text-muted">{attempt.note}</p>}
             {attempt.changes.map(({ location, before, after, removed_facts }, change) => <div key={change} className="break-words text-xs">
               <p className="font-medium">{location}</p>
-              <p>Before ? {before || '(empty)'}</p>
-              <p>After ? {after || '(removed or combined)'}</p>
-              {removed_facts.length > 0 && <p>Removed fact references ? {removed_facts.join(', ')}</p>}
+              <p>Before · {before || '(empty)'}</p>
+              <p>After · {after || '(removed or combined)'}</p>
+              {removed_facts.length > 0 && <p>Removed fact references · {removed_facts.join(', ')}</p>}
             </div>)}
             {attempt.knob_changes.map(({ knob, from, to }, change) => <p key={change} className="text-xs">
-              {knob} ? {from} to {to}
+              {knob} · {from} to {to}
             </p>)}
           </div>)}
       </Card>)}

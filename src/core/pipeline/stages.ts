@@ -8,9 +8,10 @@ import type { JobDescription, ResumeBody, ResumeStrictness, Settings } from '../
 import { compareReports, evaluateAts, resumeSections, scoreResume } from '../ats'
 import { scoreJobMatch } from '../ats/match'
 import { lintWorkspace, type LintViolation } from '../lint'
-import { readTailoringMaterial } from '../lint/material'
+import { materialQuotes, readTailoringMaterial } from '../lint/material'
+import { bodyBullets } from '../resume/body-paths'
 import { renderBody } from '../resume/render'
-import type { ModelRunOptions, ModelService, PromptId, Role } from '../models'
+import { ModelCallError, type ModelRunOptions, type ModelService, type PromptId, type Role } from '../models'
 import { extractPdf } from '../pdf'
 import { checkLayout } from '../pdf/layout'
 import { buildPromptContext } from '../prompts'
@@ -41,6 +42,36 @@ type Compiled = Awaited<ReturnType<typeof compileBody>>
 type DebateScore = { body: ResumeBody; tex: string; gaps: string; match: RunMatch; compiled: Compiled }
 type DebateResult = { cached?: DebateScore }
 type ModelState = { state: RunState; options: ModelRunOptions & { appendix?: string } }
+
+function rejectedRewrite(body: ResumeBody): Rewrite {
+  return { body, verdict: 'changes', note: 'Model output was rejected after retry. Kept the previous resume body.' }
+}
+
+async function rewriteModel<T extends Rewrite>(run: Execution, role: Role, prompt: PromptId,
+  vars: Record<string, string>, options: ModelState['options'], fallback: T, current = fallback.body) {
+  const countBullets = (body: ResumeBody) => bodyBullets(body).filter(({ text }) => text.trim()).length
+  const minimum = Math.max(countBullets(current), countBullets(fallback.body)) / 2
+  const validateOutput = (output: unknown): string | undefined => {
+    const { body } = output as Rewrite
+    const education = body.education
+    const restore = 'Return the full resume body. '
+    if ((current.experience.length || fallback.body.experience.length) && !body.experience.length) {
+      return restore + 'Keep experience entries.'
+    }
+    if (!education.school.trim() && !education.degree_line.trim() && !education.bullets.some(({ text }) => text.trim())) {
+      return restore + 'Keep the education entry.'
+    }
+    if (countBullets(body) < minimum) return restore + 'Keep at least half of the previous bullets.'
+  }
+  try {
+    const { json, adapter } = await run.models.runRole<T>(role, prompt, vars, { ...options, validateOutput })
+    return { json, adapter, rejected: false }
+  } catch (error) {
+    run.signal.throwIfAborted()
+    if (!(error instanceof ModelCallError) || error.kind !== 'invalid_output') throw error
+    return { json: fallback, adapter: run.models.adapterFor(role).name, rejected: true }
+  }
+}
 
 async function modelState(run: Execution, label: string, appendix?: string, includeGraduation = true): Promise<ModelState> {
   await run.wait()
@@ -133,7 +164,7 @@ async function promptVars(run: Execution, state: RunState, body = state.body ?? 
   }
   if (strictness !== 'strict') {
     material.push(...profile.facts.flatMap(({ id, text, sources, status }) => [
-      ...(status === 'active' ? [] : [id + ': ' + text]), ...sources.map(({ quote }) => quote)
+      ...(status === 'active' ? [] : [id + ': ' + text]), ...materialQuotes(sources)
     ]), ...evidence.texts)
   }
   const answers = (state.requirements ?? []).flatMap(({ kind, answer }) => answer
@@ -177,7 +208,7 @@ async function matchCompiled(run: Execution, state: RunState, body: ResumeBody, 
   const raw = usesMaterial ? await readTailoringMaterial(run.workspace) : undefined
   const material = [
     ...profile.facts.filter(({ status }) => usesMaterial || status === 'active').flatMap(({ text, sources }) =>
-      usesMaterial ? [text, ...sources.map(({ quote }) => quote)] : [text]),
+      usesMaterial ? [text, ...materialQuotes(sources)] : [text]),
     ...skills.verified.map(({ skill }) => skill), ...skills.comfortable.map(({ skill }) => skill),
     ...(raw?.texts ?? []),
     ...((usesMaterial && state.baselineBody) ? resumeSections(state.baselineBody, '').map(({ text }) => text) : []),
@@ -394,12 +425,12 @@ async function reviewDebate(run: Execution, restart: boolean, best: { score?: De
     const { state: input, options } = await modelState(run, drafting ? 'draft_' + round : 'round' + round + '_' + role)
     const current = input.body ?? input.baselineBody!
     run.onLog('Calling ' + role + '.', 'status')
-    const { json: rewrite, adapter } = await run.models.runRole<Rewrite>(role, prompt, {
+    const { json: rewrite, adapter, rejected } = await rewriteModel(run, role, prompt, {
       ...await promptVars(run, input, current), ROUND: String(round)
-    }, options)
+    }, options, rejectedRewrite(current))
     await run.wait()
     const next = await run.update(async (state) => {
-      const body = withPins(rewrite.body, state, input.body)
+      const body = rejected ? state.body ?? current : withPins(rewrite.body, state, input.body)
       const lint = await lintWorkspace(body, run.workspace, state)
       run.signal.throwIfAborted()
       const unchanged = sameBody(current, body)
@@ -408,7 +439,7 @@ async function reviewDebate(run: Execution, restart: boolean, best: { score?: De
       const entry = state.rounds.at(-1)!
       entry.draft = current
       entry.lint = lint
-      const preserved = sameBody(rewrite.body, body)
+      const preserved = rejected || sameBody(rewrite.body, body)
       entry.rewrite = { ...rewrite, body, adapter, role, unchanged, changeRatio: ratio,
         verdict: preserved ? rewrite.verdict : 'changes',
         note: preserved ? rewrite.note : rewrite.note + ' Pinned text or run answers were reapplied.' }
@@ -417,7 +448,8 @@ async function reviewDebate(run: Execution, restart: boolean, best: { score?: De
     })
     const turn = next.rounds.at(-1)!.rewrite!
     const name = modelName(adapter)
-    run.onLog(name + (turn.verdict === 'approve' && turn.unchanged ? ' approved.' : ' rewrote: ' + turn.note), 'status')
+    run.onLog(name + (rejected ? ': ' + turn.note :
+      turn.verdict === 'approve' && turn.unchanged ? ' approved.' : ' rewrote: ' + turn.note), 'status')
     const tex = renderBody(turn.body)
     const gapKey = json(next.gapChoices ?? [])
     if (!scored || scored.tex !== tex || scored.gaps !== gapKey) {
@@ -585,29 +617,31 @@ async function layout(run: Execution, initial: Compiled, continueFitting: boolea
     const [fitter, verifier] = number % 2 === 1
       ? ['page_fitter', 'page_fit_verifier'] as const : ['page_fit_verifier', 'page_fitter'] as const
     const propose = await modelState(run, 'page_fit_' + number, appendix)
-    const first = await run.models.runRole<Fit>(fitter, '06_page_fit',
-      { ...await promptVars(run, propose.state, original), ...vars }, propose.options)
+    const fallback: Fit = { ...rejectedRewrite(original), changes: [], knob_changes: [] }
+    const first = await rewriteModel(run, fitter, '06_page_fit',
+      { ...await promptVars(run, propose.state, original), ...vars }, propose.options, fallback)
     const proposal = withPins(first.json.body, await run.read(), original)
     const proposedKnobs = fitKnobs(state.knobs, first.json.knob_changes, limits)
     const review = await modelState(run, 'page_fit_' + number + '_verify', appendix +
       '\nOriginal body:\n' + json(original) + '\nProposed layout overrides:\n' + json(proposedKnobs.knobs) +
       '\nProposer note:\n' + first.json.note + '\nKeep proposed overrides unless you return an adjustment.')
-    const second = await run.models.runRole<Fit>(verifier, '10_page_fit_verifier', {
+    const second = await rewriteModel(run, verifier, '10_page_fit_verifier', {
       ...await promptVars(run, review.state, proposal), ...vars, LINT_JSON: json(await lintWorkspace(proposal, run.workspace, state))
-    }, review.options)
+    }, review.options, fallback, proposal)
 
     const latest = await run.read()
     assertBuildInputs(state, latest, 'layout')
     const body = withPins(second.json.body, latest, original)
     const lint = await lintWorkspace(body, run.workspace, latest)
-    const { knobs, applied } = fitKnobs(state.knobs, [...first.json.knob_changes, ...second.json.knob_changes], limits)
+    const { knobs, applied } = fitKnobs(state.knobs, second.rejected
+      ? [] : [...first.json.knob_changes, ...second.json.knob_changes], limits)
     const record: PageFitRound = {
       round: number, problems, strategy: strategyText, kind: onePage ? 'readability' : 'fit', changes: fitChanges(original, body, second.json.changes),
       knob_changes: applied, attempts: [
         { label: modelName(first.adapter), note: first.json.note, verdict: first.json.verdict,
           changes: fitChanges(original, proposal, first.json.changes), knob_changes: proposedKnobs.applied },
         { label: modelName(second.adapter), note: second.json.note, verdict: second.json.verdict,
-          changes: fitChanges(proposal, body, second.json.changes),
+          changes: second.rejected ? [] : fitChanges(proposal, body, second.json.changes),
           knob_changes: fitKnobs(proposedKnobs.knobs, second.json.knob_changes, limits).applied }
       ]
     }
@@ -616,7 +650,7 @@ async function layout(run: Execution, initial: Compiled, continueFitting: boolea
     const agrees = first.json.verdict === 'approve' && second.json.verdict === 'approve' &&
       sameBody(first.json.body, proposal) && sameBody(second.json.body, body) &&
       sameBody(proposal, body) && isDeepStrictEqual(proposedKnobs.knobs, knobs)
-    if (!serious(lint)) {
+    if (!second.rejected && !serious(lint)) {
       const result = sameBody(body, original) && isDeepStrictEqual(knobs, state.knobs) ? compiled :
         await build(run, body, latest, knobs)
       const candidate = result === compiled ? target : await safeFit(result, latest, body, knobs)

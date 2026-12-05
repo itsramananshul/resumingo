@@ -144,7 +144,7 @@ export default function RunWorkspace({ runId }: { runId: string }) {
                 </>
               )}
               <span className="tabular-nums">Before {scoreLabel(state.scoreBefore)}</span>
-              {state.match && <span className="tabular-nums">ATS match {state.match.rate}% ? Best achievable {state.match.best}% ? Target {state.match.target}%</span>}
+              {state.match && <span className="tabular-nums">ATS match {state.match.rate}% · Best achievable {state.match.best}% · Target {state.match.target}%</span>}
               <span className="tabular-nums">After {scoreLabel(state.scoreAfter)}</span>
             </div>
           </div>

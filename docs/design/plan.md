@@ -1,5 +1,7 @@
 # Resumingo build plan
 
+Original implementation notes for the desktop build. See the [current architecture](../how-it-works.md) for the web app and the [install guides](../../README.md#quick-start) for supported setups.
+
 ## Architecture
 
 Electron app built with electron-vite. Three layers, one rule: all file access and process spawning happen in the main process.
@@ -34,13 +36,13 @@ tests/         acceptance tests (section 14)
 ## Key decisions and deviations
 
 1. **Claude is called in lean mode.** Default startup can load user-level MCP servers, plugins and skills. The adapter always passes `--strict-mcp-config --disable-slash-commands --setting-sources project --tools "" --system-prompt <short> --no-session-persistence`. `--bare` is not used because it disables OAuth login.
-2. **Windows shims.** `claude` is installed as `claude.cmd`, which goes through cmd.exe (8,191 character limit). The adapter resolves the shim to the real `claude.exe` and spawns it directly; prompts always go through stdin. Schemas are minified (descriptions kept only where small) before going on the command line.
+2. **Windows shims.** `claude` is installed as `claude.cmd`, which goes through cmd.exe (8,191 character limit). The adapter resolves the shim to the real `claude.exe` and spawns it directly. Prompts go through stdin. Schemas are minified (descriptions kept only where small) before going on the command line.
 3. **Codex** runs with `-s read-only --skip-git-repo-check --ephemeral --ignore-user-config --output-schema <file> -o <file>`. `--ignore-user-config` drops the reasoning effort to none, so the app passes `-c model_reasoning_effort=<setting>` (default medium).
 4. **Git**: system git (Git for Windows), not isomorphic-git. Approvals commit only the files they touched (`git add -- paths` then `git commit -- paths`) so autosaved notes and run files never get swept into an approval commit. Undo writes back the parent version of each touched file and commits "Undo: ...". If a later commit changed the same file, undo is refused with a clear message instead of silently losing that later change.
 5. **Deterministic LaTeX import.** For `.tex` resumes in this template's format, the app parses the body deterministically (inverse of the renderer) and derives identity facts in code, so GPA, date and title differences become `update_identity` proposals without depending on the model. The model adds fact level proposals. The app filters model output: no `archive_fact` for facts that are merely missing, no duplicates of deterministic identity proposals, and on re-upload no proposals whose quote is unchanged from the previous version.
 6. **Seed import is deterministic.** `seed_profile.md`, `skills_inventory.md` and `identity.json` are parsed in code into proposals (source type `seed`). Desktop users can import the bundled sample or choose their own folder. No tokens needed.
 7. **Prompt appendix.** Package prompts are used verbatim. The app appends a short "App notes" block where it needs to (target formats for proposals, user directives, pinned bullets). Package files are never modified.
-8. **TeX distribution.** The README covers MiKTeX and TeX Live. The bundled sample reference was compiled locally with pdfLaTeX.
+8. **TeX distribution.** The [Windows install guide](../install/windows.md) covers MiKTeX and TeX Live. The bundled sample reference was compiled locally with pdfLaTeX.
 9. **whisper.cpp binaries** are fetched at build time by `scripts/fetch-whisper.mjs` into `resources/whisper/` and bundled, so the only runtime download is the speech model.
 10. **Network.** The renderer can load only `file:`/app URLs; all other requests are blocked by a session filter. The main process has exactly one network path: the speech model download, triggered by a click.
 

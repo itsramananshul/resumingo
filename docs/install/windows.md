@@ -1,0 +1,75 @@
+# Install on Windows
+
+| Requirement | What to install |
+| --- | --- |
+| Windows | Windows 11 with PowerShell and WinGet |
+| Git | Git for Windows, for workspace history |
+| TeX | MiKTeX with Perl, or TeX Live, with `latexmk` and `pdflatex` |
+| Models | Claude Code and Codex CLI accounts for live runs |
+| Node.js | 22.12 or newer to build from source |
+| Voice | A microphone. The installer bundles the Windows CPU build of `whisper-cli`. |
+
+## Install the tools
+
+Run these in PowerShell. Skip the Node.js line if you are using the installer.
+
+```powershell
+winget install --id Git.Git --exact
+winget install --id OpenJS.NodeJS.LTS --exact
+winget install --id Anthropic.ClaudeCode --exact
+winget install --id OpenAI.Codex --exact
+```
+
+Open a new PowerShell window, then sign in and check both CLIs.
+
+```powershell
+claude auth login
+codex login
+claude --version
+codex --version
+git --version
+```
+
+If Git has no author configured, run `git config --global user.name "Your Name"` and `git config --global user.email "you@example.com"` with your details so Resumingo can commit approvals. [Claude Code setup](https://code.claude.com/docs/en/setup) · [Codex CLI](https://github.com/openai/codex)
+
+## Install LaTeX
+
+Choose one distribution.
+
+- **MiKTeX.** Run `winget install --id MiKTeX.MiKTeX --exact` or use the [MiKTeX installer](https://miktex.org/download). In MiKTeX Console, run **Updates**, then install `latexmk` in **Packages**. Resumingo disables on-demand package installation during builds. To pull in the other packages, compile the bundled sample directly from a source checkout using the MiKTeX command below. MiKTeX's `latexmk` needs Perl. Resumingo can discover the copy bundled with Git for Windows if Git is on PATH. [MiKTeX Console](https://miktex.org/howto/miktex-console)
+- **TeX Live.** Run the Windows installer from TUG and choose `scheme-full`. It includes the template packages, `latexmk`, and Perl. [TeX Live installer](https://tug.org/texlive/acquire-netinstall.html)
+
+The [template](../../package/templates/resume_template.tex) uses `fontenc`, `mathptmx`, `latexsym`, `fullpage`, `titlesec`, `marvosym`, `color`, `verbatim`, `enumitem`, `hyperref`, `fancyhdr`, `babel` with English, `tabularx`, `fontawesome5`, `multicol`, `tikz`, `graphicx`, `qrcode`, `geometry`, and `glyphtounicode.tex`. In MiKTeX Console the package names can differ from the file names. For example, `fullpage.sty` comes from `preprint`, `tikz.sty` from `pgf`, and `mathptmx.sty` from `psnfss`.
+
+Open a new PowerShell window. Check the commands, then use the sample compilation line if you chose MiKTeX. Run that line from the source checkout described in the next section.
+
+```powershell
+latexmk -v
+pdflatex --version
+pdflatex --enable-installer -interaction=nonstopmode -halt-on-error "-output-directory=$env:TEMP" package/templates/resume_baseline_full.tex
+```
+
+## Get the desktop app
+
+If **Releases** on GitHub lists a Windows installer, download and run the `Resumingo Setup *.exe` asset. Otherwise, copy the HTTPS URL from **Code > HTTPS** on the GitHub repository page and build it in PowerShell.
+
+```powershell
+$repoUrl = Read-Host 'Paste the repository HTTPS clone URL'
+git clone $repoUrl resumingo
+cd resumingo
+npm.cmd install
+node scripts/fetch-whisper.mjs
+npm.cmd run dist
+```
+
+Run the setup file in `dist\` and launch Resumingo from Start. See [SmartScreen](../troubleshooting.md#unsigned-windows-installer) if Windows asks you to confirm the publisher.
+
+## First launch
+
+Open **Doctor** and run the checks. Git, both CLI versions and their flags, `latexmk`, `pdflatex`, and the baseline PDF checks should pass. Doctor checks CLI availability. Use the sign-in commands above to verify your account setup. For voice, choose **Install speech model**, select `small.en` or `base.en`, and then use **Test speech**. The model is downloaded once and reused. See [usage](../usage.md) to import your resume.
+
+## Update or uninstall
+
+Run the newer setup file to update. If you built from source, run `git pull --ff-only`, `npm.cmd install`, `node scripts/fetch-whisper.mjs`, and `npm.cmd run dist`, then run the new setup file.
+
+Uninstall from **Settings > Apps > Installed apps**. Your workspace defaults to `%USERPROFILE%\ResumeTailor`. Back it up before removing it if you want to erase your profile, notes, run files, and approval history. Desktop app data, including downloaded speech models, lives in `%APPDATA%\Resume Tailor`.

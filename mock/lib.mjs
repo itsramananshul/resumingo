@@ -179,6 +179,7 @@ export function responseFixture(name, type, round, scenario, promptText) {
       body.projects[0].bullets[0].text = round % 2 === 0
         ? "Designed application flows around small, independent services so the interface stayed responsive and the team could diagnose failures quickly."
         : "Translated uncertain project requirements into a working interface, documented tradeoffs, and made each step easy to test and maintain.";
+      if (round === 4) body.projects[0].bullets[0].text = body.projects[0].bullets[0].text.replace("application flows", "interface flows");
       body.experience[0].bullets[0].text = body.projects[0].bullets[0].text;
       // One model approves a changed draft, followed by another changed draft, before the last two approve.
       return { body, verdict: [4, 7].includes(round) ? "approve" : "changes", note: "I rewrote the project and experience lead." };

@@ -60,9 +60,13 @@ describe('main process IPC handlers', () => {
     const initial = await handlers['settings:get'](undefined)
     expect(initial).toMatchObject(legacy)
     expect(initial.roles.assistant).toBe('auto')
+    expect(initial.debate.max_rounds).toBe(12)
     expect(JSON.parse(await readFile(join(workspace.directory, 'settings.json'), 'utf8'))).toEqual(initial)
 
     const edit = (target: string, after: string) => handlers['edit:manual']({ target, after })
+    for (const invalid of ['-1', '1.5']) {
+      expect((await edit('settings.debate.max_rounds', invalid)).rejectedAsInvalid).toHaveLength(1)
+    }
     const preset = Object.fromEntries(Object.keys(initial.roles).map((role) => [role, 'opencode']))
     const values: [string, string | boolean | number][] = [
       ...(['claude', 'codex', 'opencode', 'latexmk', 'pdflatex'] as const)
@@ -73,6 +77,7 @@ describe('main process IPC handlers', () => {
       ['voice.microphone', 'fixture-device'], ['voice.model', 'base.en'], ['voice.max_recording_minutes', 7],
       ['voice.auto_send', true], ['voice.keep_audio', true],
       ['resume.strictness', 'loose'], ['resume.ats_target', 91], ['debate.pause_on_stall', false],
+      ['debate.max_rounds', 0],
       ['layout_knobs.line_spacing.min', 0.85], ['layout_knobs.line_spacing.default', 0.91], ['layout_knobs.line_spacing.max', 0.97],
       ['layout_knobs.bullet_gap_pt.min', -1], ['layout_knobs.bullet_gap_pt.default', 1.1], ['layout_knobs.bullet_gap_pt.max', 2.1],
       ['layout_knobs.entry_gap_pt.min', -6], ['layout_knobs.entry_gap_pt.default', -2], ['layout_knobs.entry_gap_pt.max', 1],
@@ -196,6 +201,13 @@ describe('main process IPC handlers', () => {
     expect(rerun).toHaveBeenCalledWith(state.id, 'extract')
     expect(restarted?.message.actionResults).toEqual([{ message: 'Restarted the Fixture run from Extract' }])
     expect(restarted?.message.proposalIds).toEqual([])
+
+    const finish = vi.spyOn(runs, 'finish').mockResolvedValue({ ...state, company: 'Fixture', status: 'tailoring' })
+    await handlers['runs:finish']({ id: state.id })
+    const finished = await send([{ action: 'finish_run', target: 'run.' + state.id, before: null, after: null }])
+    expect(finish.mock.calls).toEqual([[state.id], [state.id]])
+    expect(finished?.message.actionResults).toEqual([{ message: 'Ending the debate and continuing to export for the Fixture run.' }])
+    expect(finished?.message.proposalIds).toEqual([])
 
     const completed = { ...state, body, status: 'completed' as const, baselineAts: {} }
     await writeJsonAtomic(join(workspace.directory, 'runs', state.id, 'run.json'), completed)

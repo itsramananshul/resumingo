@@ -163,6 +163,7 @@ export interface IpcContract {
   'runs:answerGaps': { request: { id: string; keywords: string[] }; response: RunState }
   'runs:tailor': { request: { id: string }; response: RunState }
   'runs:pause': { request: { id: string }; response: RunState }
+  'runs:finish': { request: { id: string }; response: RunState }
   'runs:resume': { request: { id: string }; response: RunState }
   'runs:cancel': { request: { id: string }; response: RunState }
   'runs:delete': { request: { id: string }; response: void }

@@ -28,6 +28,7 @@ async function executeChatAction(current: WorkspaceServices, proposal: ProposalI
         'Left the missing skills out of this run.' }
     }
     const label = 'the ' + (run.company || run.title || 'current') + ' run'
+    if (intent.type === 'finish_run') return { message: 'Ending the debate and continuing to export for ' + label + '.' }
     const waiting = run.status === 'deadlock' || run.status === 'analyzed'
     const message = intent.type === 'rerun_step' ? 'Restarted ' + label + ' from ' + stepNames[intent.step]
       : intent.type === 'pause_run' ? 'Paused ' + label : intent.type === 'resume_run' ? 'Resumed ' + label

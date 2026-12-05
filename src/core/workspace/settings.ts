@@ -22,11 +22,15 @@ function mergeSettings(defaults: Settings, saved: unknown): Settings {
   const merged = mergeDefaults(defaults, saved) as Settings
   const debate: unknown = merged.debate
   if (isRecord(debate)) {
-    delete debate.max_rounds
+    if (!isValidMaxRounds(debate.max_rounds)) debate.max_rounds = defaults.debate.max_rounds
     delete debate.stop_when
     delete debate.on_deadlock
   }
   return merged
+}
+
+export function isValidMaxRounds(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 }
 
 export function loadDefaultSettings(packageDir: string): Promise<Settings> {

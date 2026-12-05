@@ -307,6 +307,7 @@ it.skipIf(!await latexAvailable('Web tailoring'))('completes a mock tailoring ru
     return run
   }, { timeout: 45_000, interval: 150 })
   await waitFor('analyzed')
+  await expect(rpc.invoke('runs:finish', { id })).rejects.toThrow('not in a rewrite round')
   await rpc.invoke('runs:answerGaps', { id, keywords: [] })
   await rpc.invoke('runs:tailor', { id })
   const completed = await waitFor('completed')

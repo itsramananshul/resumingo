@@ -8,6 +8,7 @@ import { restoreRunEducation } from '../pipeline/graduation'
 import { invalidateRunOutputs } from '../pipeline/outputs'
 import { rewriteTemplateQr, templateQrLink } from '../resume/qr'
 import type { KnobValues } from '../resume/template'
+import { isValidMaxRounds } from '../workspace/settings'
 import { assertExact, assertText, Changes, safeId, StaleProposalError } from './storage'
 
 const PROFILE = 'profile/profile.json'
@@ -22,7 +23,7 @@ export interface BaseSelection { id: string; version: string }
 export type RunIntent =
   | { type: 'start_run'; jobDescription: string; applyUrl?: string }
   | { type: 'rerun_step'; runId: string; step: RunStepId | 'review' }
-  | { type: 'pause_run' | 'resume_run' | 'continue_run'; runId: string }
+  | { type: 'pause_run' | 'resume_run' | 'continue_run' | 'finish_run'; runId: string }
   | { type: 'send_directive'; runId: string; text: string }
   | { type: 'answer_gaps'; runId: string; keywords: string[] }
 
@@ -456,6 +457,9 @@ const updateSetting: Apply = async (proposal, changes) => {
   if (path.join('.') === 'resume.job_title_rule' && !['off', 'summary_line'].includes(String(value))) {
     throw new Error('The job title rule must be off or summary_line.')
   }
+  if (path.join('.') === 'debate.max_rounds' && !isValidMaxRounds(value)) {
+    throw new Error('Enter a nonnegative whole number for max rewrite rounds.')
+  }
   node[key] = value
   if (path[0] === 'layout_knobs') checkKnobRanges(settings)
   changes.setJson(SETTINGS, settings)
@@ -629,8 +633,8 @@ const controlRun: Apply = async (proposal, changes) => {
     }
     return { intent: { type: action, runId, keywords } }
   }
-  if (proposal.after !== null || (action !== 'pause_run' && action !== 'resume_run' && action !== 'continue_run')) {
-    throw new Error('Select a run to pause, resume or continue.')
+  if (proposal.after !== null || (action !== 'pause_run' && action !== 'resume_run' && action !== 'continue_run' && action !== 'finish_run')) {
+    throw new Error('Select a run to pause, resume, continue or finish.')
   }
   return { intent: { type: action, runId } }
 }
@@ -652,7 +656,7 @@ const setQrCode: Apply = async (proposal, changes) => {
 }
 
 export function isImmediateChatAction(proposal: Pick<Proposal, 'action' | 'target'>): boolean {
-  return ['start_run', 'rerun_step', 'rerun_from', 'pause_run', 'resume_run', 'continue_run', 'send_directive',
+  return ['start_run', 'rerun_step', 'rerun_from', 'pause_run', 'resume_run', 'continue_run', 'finish_run', 'send_directive',
     'pin_bullet', 'unpin_bullet', 'set_qr_code', 'answer_gaps'].includes(proposal.action) ||
     (proposal.action === 'update_template_knob' && /^run\..+\.knob:/.test(proposal.target))
 }
@@ -663,6 +667,6 @@ export const applyAction: Record<Proposal['action'], Apply> = {
   update_style_rule: updateStyleRule, update_ats_rules: updateAtsRules, update_check_weight: updateCheckWeight,
   update_setting: updateSetting, edit_run_bullet: editRunBullet, pin_bullet: pinBullet, unpin_bullet: unpinBullet,
   update_template_knob: updateTemplateKnob, set_base_resume: applyBaseResume, start_run: startRun, rerun_step: rerunStep,
-  pause_run: controlRun, resume_run: controlRun, continue_run: controlRun, send_directive: controlRun,
+  pause_run: controlRun, resume_run: controlRun, continue_run: controlRun, finish_run: controlRun, send_directive: controlRun,
   rerun_from: rerunStep, set_qr_code: setQrCode, answer_gaps: controlRun
 }

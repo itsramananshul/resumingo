@@ -493,7 +493,8 @@ async function checkApp() {
     await tab('Debate and layout')
     const target = (await invoke('settings:get')).resume.ats_target
     await saveSetting('settings.resume.ats_target', target === 85 ? 86 : 85, async () => (await invoke('settings:get')).resume.ats_target)
-    assert.equal(await evaluate('Boolean(document.querySelector("[name=\\"settings.debate.max_rounds\\"]"))'), false)
+    assert.equal((await invoke('settings:get')).debate.max_rounds, 12)
+    await saveSetting('settings.debate.max_rounds', 0, async () => (await invoke('settings:get')).debate.max_rounds)
     await capture('settings-debate')
     await tab('Rules and checks')
     const firstCheck = (await invoke('rules:get')).atsChecks.checks[0]

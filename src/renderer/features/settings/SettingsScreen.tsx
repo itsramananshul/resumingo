@@ -264,6 +264,8 @@ export default function SettingsScreen({ showLicense }: { showLicense: boolean }
             <div className="mt-3">
               <SettingField label="Pause if 3 rounds in a row change almost nothing" target="settings.debate.pause_on_stall"
                 value={settings.debate.pause_on_stall ?? true} type="switch" save={save} />
+              <SettingField label="Max rewrite rounds (0 for no limit)" target="settings.debate.max_rounds"
+                value={settings.debate.max_rounds} type="number" min={0} step={1} save={save} />
             </div>
           </details>
         </Section>

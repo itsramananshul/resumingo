@@ -10,6 +10,7 @@ export function runHandlers(services: MainServices): Pick<Handlers, Extract<keyo
     'runs:answerGaps': ({ id, keywords }) => services.current.runs.answerGaps(id, keywords),
     'runs:tailor': ({ id }) => services.current.runs.tailor(id),
     'runs:pause': ({ id }) => services.current.runs.pause(id),
+    'runs:finish': ({ id }) => services.current.runs.finish(id),
     'runs:resume': ({ id }) => services.current.runs.resume(id),
     'runs:cancel': ({ id }) => services.current.runs.cancel(id),
     'runs:delete': ({ id }) => services.current.runs.delete(id),

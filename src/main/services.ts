@@ -75,6 +75,7 @@ async function construct(directory: string, paths: ServicePaths, emit: (event: A
     if (intent.type === 'rerun_step') return runs.rerunStep(intent.runId, intent.step)
     if (intent.type === 'answer_gaps') return runs.answerGaps(intent.runId, intent.keywords)
     if (intent.type === 'pause_run') return runs.pause(intent.runId)
+    if (intent.type === 'finish_run') return runs.finish(intent.runId)
     if (intent.type === 'resume_run') return runs.resume(intent.runId)
     if (intent.type === 'send_directive') return continueRun(await runs.directive(intent.runId, intent.text), true)
     return continueRun(await runs.get(intent.runId))

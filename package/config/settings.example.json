@@ -27,7 +27,8 @@
     "assistant": "auto"
   },
   "debate": {
-    "pause_on_stall": true
+    "pause_on_stall": true,
+    "max_rounds": 12
   },
   "resume": {
     "strictness": "own_facts",

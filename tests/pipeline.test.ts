@@ -348,19 +348,100 @@ describe('mock tailoring pipeline', () => {
     expect(log).toContain('User directive (outranks both models)\nKeep the opening bullet in place.')
   }, 95_000)
 
-  it.skipIf(!latex)('alternates for eight rounds and approves only consecutive unchanged versions', async () => {
+  it.skipIf(!latex)('ends cosmetic rewrites after four rounds without ATS gains and exports the earlier best body', async () => {
     vi.stubEnv('RT_MOCK_SCENARIO', 'long_debate')
-    const { id } = await analyze()
+    const settings = await workspace.read('settings.json')
+    settings.debate.max_rounds = 0
+    settings.exports.make_ats_safe_variant = false
+    await workspace.write('settings.json', settings)
+    const term = 'visual editor for sensor validation'
+    const { id } = await analyze(undefined, { ...tqlJob,
+      hard_skills: [{ term, aliases: [], importance: 'required', frequency: 1 }] })
     await manager.tailor(id)
     const state = await wait(id, 'completed')
-    expect(state.rounds.map(({ rewrite }) => rewrite?.adapter)).toEqual([
-      'claude', 'codex', 'claude', 'codex', 'claude', 'codex', 'claude', 'codex'
-    ])
-    expect(state.rounds[3].rewrite?.verdict).toBe('approve')
-    expect(state.rounds[4].rewrite?.verdict).toBe('changes')
-    expect(state.rounds[6].rewrite).toMatchObject({ verdict: 'approve', unchanged: false })
-    expect(state.rounds[7].rewrite).toMatchObject({ verdict: 'approve', unchanged: true })
-    expect(await manager.readText(id, 'transcript.md')).toContain('Codex approved.')
+    expect(state.rounds.map(({ rewrite }) => rewrite?.adapter)).toEqual(['claude', 'codex', 'claude', 'codex', 'claude'])
+    for (const { rewrite } of state.rounds.slice(1)) expect(rewrite!.changeRatio).toBeGreaterThan(0.02)
+    const message = 'Stopped after 4 rounds without ATS gains; kept the best version (100%).'
+    expect(state.steps.agreement).toMatchObject({ status: 'done', message })
+    expect(state.steps.review_rounds).toMatchObject({ status: 'done', message })
+    expect(state.body).toEqual(state.rounds[0].rewrite?.body)
+    expect(state.match?.rate).toBe(100)
+    expect(await manager.readText(id, 'resume.tex')).toContain(term)
+    expect(await manager.readText(id, 'extracted_text.txt')).toContain(term)
+    expect(await manager.readText(id, 'transcript.md')).toContain(message)
+    expect(events).toContainEqual({ type: 'run:log', payload: { runId: id, text: message, stream: 'status' } })
+    // The baseline and each distinct consecutive debate body compile once. Export reuses the chosen draft.
+    expect(await readdir(join(directory, 'runs', id, 'build'))).toHaveLength(6)
+  }, 95_000)
+
+  it.skipIf(!latex)('limits rewrite rounds and keeps the latest body tied for the best ATS rate', async () => {
+    vi.stubEnv('RT_MOCK_SCENARIO', 'long_debate')
+    const settings = await workspace.read('settings.json')
+    settings.debate.max_rounds = 4
+    settings.resume.strictness = 'none'
+    await workspace.write('settings.json', settings)
+    const { id } = await analyze(undefined, { ...tqlJob,
+      hard_skills: [{ term: 'diagnose', aliases: [], importance: 'required', frequency: 1 }] })
+    await manager.tailor(id)
+    const state = await wait(id, 'completed')
+    expect(state.rounds).toHaveLength(5)
+    expect(state.steps.agreement.message).toBe('Reached the 4-round limit; kept the best version (100%).')
+    expect(state.body).toEqual(state.rounds[3].rewrite?.body)
+    expect(state.body).not.toEqual(state.rounds[1].rewrite?.body)
+    expect(state.match?.rate).toBe(100)
+
+    await manager.rerunStep(id, 'review_rounds')
+    const rerun = await wait(id, 'completed')
+    expect(rerun.rounds).toHaveLength(8)
+    expect(rerun.steps.agreement.message).toContain('Both models approved')
+  }, 95_000)
+
+  it.skipIf(!latex)('finishes during an in-flight review and exports the best draft', async () => {
+    vi.stubEnv('RT_MOCK_DELAY_MS', '400')
+    const { id } = await analyze()
+    await expect(manager.finish(id)).rejects.toThrow('not in a rewrite round')
+    const waitForReview = (after = 0) => vi.waitFor(() => {
+      const logs = events.slice(after)
+      const review = logs.findIndex((event) => event.type === 'run:log' && event.payload.text === 'Calling reviewer.')
+      expect(review).toBeGreaterThan(-1)
+      expect(logs.slice(review + 1).some((event) => event.type === 'run:log' && event.payload.text === 'Thinking...')).toBe(true)
+    }, { timeout: 12_000, interval: 10 })
+    await manager.tailor(id)
+    await waitForReview()
+    const { body, match } = await manager.finish(id)
+    const state = await wait(id, 'completed')
+    expect(state.body).toEqual(body)
+    expect(state.match?.rate).toBe(match?.rate)
+    expect(state.rounds).toHaveLength(2)
+    expect(state.rounds[1]).toMatchObject({ endedAt: expect.any(String) })
+    expect(state.rounds[1].rewrite).toBeUndefined()
+    expect(state.steps.agreement.message).toBe('Finished at your request; kept the best version (' + match?.rate + '%).')
+    expect(state.steps.export.status).toBe('done')
+    await expect(manager.finish(id)).rejects.toThrow('not in a rewrite round')
+
+    const after = events.length
+    await manager.rerunStep(id, 'review_rounds')
+    await waitForReview(after)
+    await manager.finish(id)
+    const rerun = await wait(id, 'completed')
+    expect(rerun.body).toEqual(body)
+    expect(rerun.steps.agreement.message).toBe('Finished at your request. Kept the current version.')
+  }, 95_000)
+
+  it.skipIf(!latex)('ends on mutual approval even below an achievable ATS target', async () => {
+    const settings = await workspace.read('settings.json')
+    settings.resume.ats_target = 85
+    settings.resume.strictness = 'none'
+    await workspace.write('settings.json', settings)
+    const { id } = await analyze(undefined, { ...tqlJob,
+      hard_skills: tqlJob.hard_skills.filter(({ term }) => term === 'Angular') })
+    await manager.tailor(id)
+    const state = await wait(id, 'completed')
+    expect(state.rounds).toHaveLength(3)
+    expect(state.rounds.slice(-2).map(({ rewrite }) => rewrite?.verdict)).toEqual(['approve', 'approve'])
+    expect(state.rounds.at(-1)?.rewrite?.unchanged).toBe(true)
+    expect(state.match).toMatchObject({ rate: 0, best: 100, target: 85, note: expect.stringContaining('ATS match reached 0%') })
+    expect(state.steps.agreement.message).toContain('Both models approved')
   }, 95_000)
 
   it.skipIf(!latex)('continues from the latest stalled version', async () => {

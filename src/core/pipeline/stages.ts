@@ -25,6 +25,8 @@ export interface Execution {
   id: string
   cwd: string
   signal: AbortSignal
+  finishDebateSignal: AbortSignal
+  resumeGeneration(): number
   workspace: Workspace
   models: ModelService
   read(): Promise<RunState>
@@ -36,6 +38,8 @@ export interface Execution {
 }
 
 type Compiled = Awaited<ReturnType<typeof compileBody>>
+type DebateScore = { body: ResumeBody; tex: string; gaps: string; match: RunMatch; compiled: Compiled }
+type DebateResult = { cached?: DebateScore }
 type ModelState = { state: RunState; options: ModelRunOptions & { appendix?: string } }
 
 async function modelState(run: Execution, label: string, appendix?: string, includeGraduation = true): Promise<ModelState> {
@@ -323,11 +327,53 @@ function matchMessage(match: RunMatch): string {
   return 'ATS match reached ' + match.rate + '%. The models found no further suitable gains with the current draft.'
 }
 
-export async function debate(run: Execution, restart = false): Promise<boolean> {
-  if (!await planStrategy(run)) return false
+export async function debate(run: Execution, restart = false): Promise<DebateResult | undefined> {
+  const signal = AbortSignal.any([run.signal, run.finishDebateSignal])
+  const debateRun: Execution = {
+    ...run, signal,
+    wait: async () => { signal.throwIfAborted(); await run.wait(); signal.throwIfAborted() },
+    update: (change) => run.update((state) => { signal.throwIfAborted(); return change(state) })
+  }
+  const best: { score?: DebateScore } = {}
+  try {
+    return await reviewDebate(debateRun, restart, best)
+  } catch (error) {
+    if (!run.finishDebateSignal.aborted || run.signal.aborted) throw error
+    return finishDebate(run, best.score, 'Finished at your request')
+  }
+}
+
+async function finishDebate(run: Execution, best: DebateScore | undefined, reason: string): Promise<DebateResult> {
+  let cached: DebateScore | undefined
+  const result = await run.update(async (state) => {
+    const current = state.body ?? state.baselineBody!
+    const body = best ? withPins(best.body, state) : current
+    await run.setBody(state, body, await lintWorkspace(body, run.workspace, state))
+    if (best && sameBody(best.body, body) && best.gaps === json(state.gapChoices ?? [])) {
+      state.match = { ...best.match, note: matchMessage(best.match) }
+      cached = best
+    } else delete state.match
+    const message = reason + (cached ? '; kept the best version (' + cached.match.rate + '%).' :
+      best ? '. Kept the best version with your latest changes.' : '. Kept the current version.')
+    const last = state.rounds.at(-1)
+    if (last && !last.endedAt) last.endedAt = now()
+    if (state.steps.draft.status !== 'done') done(state, 'draft')
+    done(state, 'review_rounds', message)
+    done(state, 'agreement', message)
+  })
+  run.onLog(result.steps.agreement.message!, 'status')
+  return { cached }
+}
+
+async function reviewDebate(run: Execution, restart: boolean, best: { score?: DebateScore }): Promise<DebateResult | undefined> {
+  if (!await planStrategy(run)) return
   const settings = await preferences(run, await run.read())
-  let scored: { tex: string; gaps: string; match: RunMatch; compiled: Compiled } | undefined
+  let scored: DebateScore | undefined
+  let publishedMatch: RunMatch | undefined
+  let rewriteRounds = 0
+  let withoutGain = 0
   let stalled = 0
+  let generation = run.resumeGeneration()
   let approval = restart ? undefined : (await run.read()).rounds.at(-1)?.rewrite
   await run.update((state) => { state.steps.agreement = { status: 'pending' } })
   for (;;) {
@@ -355,6 +401,7 @@ export async function debate(run: Execution, restart = false): Promise<boolean> 
     const next = await run.update(async (state) => {
       const body = withPins(rewrite.body, state, input.body)
       const lint = await lintWorkspace(body, run.workspace, state)
+      run.signal.throwIfAborted()
       const unchanged = sameBody(current, body)
       const ratio = textChange(current, body)
       await run.setBody(state, body, lint)
@@ -375,22 +422,35 @@ export async function debate(run: Execution, restart = false): Promise<boolean> 
     const gapKey = json(next.gapChoices ?? [])
     if (!scored || scored.tex !== tex || scored.gaps !== gapKey) {
       const compiled = await build(run, turn.body, next, {})
-      scored = { tex, gaps: gapKey, compiled, match: await matchCompiled(run, next, turn.body, compiled) }
-      const match = scored.match
-      await run.update((state) => { state.match = match })
-    }
+      scored = { body: turn.body, tex, gaps: gapKey, compiled, match: await matchCompiled(run, next, turn.body, compiled) }
+    } else scored = { ...scored, body: turn.body }
     const match = scored.match
     await run.wait()
     const latest = await run.read()
-    if (!latest.body || !sameBody(latest.body, turn.body)) {
+    if (!latest.body || !sameBody(latest.body, turn.body) || json(latest.gapChoices ?? []) !== gapKey) {
       approval = undefined
       stalled = 0
       continue
     }
+    const directive = input.rounds.at(-1)?.directive
+    if (generation !== run.resumeGeneration() || directive) {
+      generation = run.resumeGeneration()
+      rewriteRounds = 0
+      withoutGain = 0
+    }
+    if (!drafting) rewriteRounds += 1
+    const previousBest = best.score?.gaps === gapKey ? best.score.match.rate : -1
+    if (match.rate > previousBest) withoutGain = 0
+    else if (!drafting) withoutGain += 1
+    if (match.rate >= previousBest) best.score = scored
+    if (match !== publishedMatch) {
+      await run.update((state) => { state.match = match })
+      publishedMatch = match
+    }
     stalled = turn.changeRatio < 0.02 ? stalled + 1 : 0
     const agrees = approval?.verdict === 'approve' && turn.verdict === 'approve' && turn.unchanged &&
-      approval.role !== turn.role && sameBody(approval.body, turn.body) && !input.rounds.at(-1)?.directive
-    if (agrees && !serious(next.lint) && (match.rate >= Math.min(match.target, match.best) || stalled >= 3)) {
+      approval.role !== turn.role && sameBody(approval.body, turn.body) && !directive
+    if (agrees && !serious(next.lint)) {
       const result = await run.update(async (state) => {
         if (json(state.gapChoices ?? []) !== gapKey) return
         done(state, 'review_rounds')
@@ -405,11 +465,18 @@ export async function debate(run: Execution, restart = false): Promise<boolean> 
         state.match = { ...match, note }
         done(state, 'agreement', 'Both models approved the same body and lint passed. ' + note)
       })
-      if (result.waitingForGaps) return false
-      if (result.steps.agreement.status === 'done') return true
+      if (result.waitingForGaps) return
+      if (result.steps.agreement.status === 'done') return {}
+    }
+    const limit = settings.debate.max_rounds
+    if (!latest.pendingDirective && limit > 0 && rewriteRounds >= limit) {
+      return finishDebate(run, best.score, 'Reached the ' + limit + '-round limit')
     }
     approval = turn
-    if (settings.debate.pause_on_stall === false || stalled < 3) continue
+    if (settings.debate.pause_on_stall === false || stalled < 3) {
+      if (!latest.pendingDirective && withoutGain >= 4) return finishDebate(run, best.score, 'Stopped after 4 rounds without ATS gains')
+      continue
+    }
     await run.update((state) => {
       const lintIssues = state.lint.filter(({ severity }) => severity !== 'minor').map(({ where, rule, detail, severity }, index) => ({
         id: 'lint-' + (index + 1), location: where, problem: rule + ': ' + detail, severity,
@@ -422,7 +489,7 @@ export async function debate(run: Execution, restart = false): Promise<boolean> 
       state.steps.agreement = { status: 'waiting', message: 'Three rounds changed almost nothing. Continue, choose a version, or send a directive.' }
       state.status = 'deadlock'
     })
-    return false
+    return
   }
 }
 
@@ -614,7 +681,7 @@ async function layout(run: Execution, initial: Compiled, continueFitting: boolea
 }
 
 export async function finishResume(run: Execution, from: 'compile' | 'layout' | 'final_ats' | 'export' = 'compile',
-  continueFitting = false): Promise<void> {
+  continueFitting = false, cached?: DebateScore): Promise<void> {
   let state = await run.read()
   if (!state.body || !state.baselineBody) throw new Error('A draft and baseline resume are required.')
   let pdf: Compiled['pdf'] | undefined
@@ -626,8 +693,10 @@ export async function finishResume(run: Execution, from: 'compile' | 'layout' | 
     const current = await run.read()
     const lint = await lintWorkspace(current.body!, run.workspace, current)
     if (serious(lint)) throw new Error('Fix blocking and major lint violations before compiling the tailored resume.')
-    const compiled = await build(run, current.body!, current)
-    const match = await matchCompiled(run, current, current.body!, compiled)
+    const reuse = cached && sameBody(cached.body, current.body!) && cached.gaps === json(current.gapChoices ?? []) &&
+      Object.keys(current.knobs).length === 0 ? cached : undefined
+    const compiled = reuse?.compiled ?? await build(run, current.body!, current)
+    const match = reuse ? { ...reuse.match, note: matchMessage(reuse.match) } : await matchCompiled(run, current, current.body!, compiled)
     await run.update(async (state) => {
       assertBuildInputs(current, state, stepId)
       state.match = match

@@ -121,7 +121,7 @@ export interface Settings {
   paths: { claude: string; codex: string; opencode: string; latexmk: string; pdflatex: string; workspace: string }
   models: { research_online?: boolean; claude_model: string; codex_model: string; opencode_model: string; codex_reasoning_effort?: string; _comment?: string }
   roles: Record<ModelRole, ModelRoleChoice>
-  debate: { pause_on_stall?: boolean }
+  debate: { pause_on_stall?: boolean; max_rounds: number }
   resume: {
     strictness?: ResumeStrictness
     ats_target?: number
@@ -265,7 +265,7 @@ export type ProposalAction = 'add_fact' | 'update_fact' | 'archive_fact' | 'rest
   'add_skill' | 'move_skill' | 'remove_skill' | 'update_rule' | 'update_style_rule' |
   'update_ats_rules' | 'update_check_weight' | 'update_setting' | 'edit_run_bullet' |
   'pin_bullet' | 'unpin_bullet' | 'update_template_knob' | 'set_base_resume' | 'start_run' | 'rerun_step' | 'pause_run' | 'resume_run' |
-  'send_directive' | 'continue_run' | 'rerun_from' | 'set_qr_code' | 'answer_gaps'
+  'send_directive' | 'continue_run' | 'finish_run' | 'rerun_from' | 'set_qr_code' | 'answer_gaps'
 
 export interface ProposedFact {
   id_suggestion: string

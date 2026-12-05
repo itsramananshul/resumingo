@@ -167,6 +167,11 @@ export default function RunWorkspace({ runId }: { runId: string }) {
                 {busy === 'pause' ? <Spinner /> : <Pause size={15} aria-hidden />} Pause
               </Button>
             )}
+            {state.status === 'tailoring' && state.steps.review_rounds.status === 'running' && (
+              <Button variant="outline" disabled={!!busy} onClick={() => void action('finish', () => invoke('runs:finish', { id: runId }))}>
+                {busy === 'finish' && <Spinner />} Finish now
+              </Button>
+            )}
             {state.status === 'paused' && (
               <Button disabled={!!busy} onClick={resumeRun}>{busy === 'resume' ? <Spinner /> : <Play size={15} aria-hidden />} Resume</Button>
             )}

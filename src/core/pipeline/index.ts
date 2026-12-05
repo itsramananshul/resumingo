@@ -23,6 +23,7 @@ type Phase = 'analyzing' | 'tailoring'
 type Work = (execution: Execution) => Promise<void>
 interface ActiveRun {
   controller: AbortController
+  finishDebate: AbortController
   phase: Phase
   done: Promise<void>
   generation: number
@@ -145,13 +146,14 @@ export class RunManager {
 
   private launch(id: string, phase: Phase, work: Work): void {
     const controller = new AbortController()
-    const active: ActiveRun = { controller, phase, done: Promise.resolve(), generation: 0 }
+    const active: ActiveRun = { controller, finishDebate: new AbortController(), phase, done: Promise.resolve(), generation: 0 }
     this.active.set(id, active)
     const signal = controller.signal
     const cwd = this.directory(id)
     const onLog: Execution['onLog'] = (text, stream) => this.emit({ type: 'run:log', payload: { runId: id, text, stream } })
     const execution: Execution = {
-      id, cwd, signal, workspace: this.workspace, models: this.models, onLog,
+      id, cwd, signal, finishDebateSignal: active.finishDebate.signal, resumeGeneration: () => active.generation,
+      workspace: this.workspace, models: this.models, onLog,
       read: () => this.get(id),
       update: (change) => this.update(id, (state) => { signal.throwIfAborted(); return change(state) }),
       setBody: (state, body, lint) => this.setBody(state, body, lint),
@@ -242,6 +244,17 @@ export class RunManager {
     return this.update(id, (state) => {
       if (!['analyzing', 'tailoring', 'paused'].includes(state.status)) throw new Error('This run is not working.')
       state.status = 'paused'
+    })
+  }
+
+  finish(id: string): Promise<RunState> {
+    return serializeWorkspace(this.workspace, async () => {
+      const state = await this.get(id)
+      const active = this.active.get(id)
+      if (!active || active.controller.signal.aborted || state.status !== 'tailoring' ||
+          state.steps.review_rounds.status !== 'running') throw new Error('This run is not in a rewrite round.')
+      active.finishDebate.abort()
+      return state
     })
   }
 
@@ -523,7 +536,8 @@ export class RunManager {
 }
 
 async function debateThenFinish(execution: Execution, restart = false): Promise<void> {
-  if (await debate(execution, restart)) await finishResume(execution)
+  const result = await debate(execution, restart)
+  if (result) await finishResume(execution, 'compile', false, result.cached)
 }
 
 function cleanGraduationValue(option: Pick<GraduationOverride, 'enabled' | 'value'>): string | null {

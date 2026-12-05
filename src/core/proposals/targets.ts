@@ -12,5 +12,6 @@ export const TARGET_FORMATS_APPENDIX = [
   'Base: resume:<id> with the current base ID or null before, and the selected resume ID after.',
   'Start run: run:new with null before and JSON {jobDescription,applyUrl?} after. Rerun: run.<id>.step:<step> with null before and the step name after. Steps are extract, baseline_ats, draft, review, agreement, compile, layout, final_ats, export. Use the same format for rerun_from. Pause, resume or continue: run.<id> with null before and after. To send a directive, use run.<id> with null before and the exact instruction text after. The directive also continues the run.',
   'Answer missing skills: answer_gaps, target run.<id>, null before, and a JSON array of exact terms from match.gaps after. Use [] to leave them all out.',
+  'Use finish_run when the user asks to stop the debate or finish now. Target run.<id> with null before and after. This ends the debate and continues to export the best version.',
   'QR code: template.qr_code_link with null before and JSON {"url":"https://example.com"} after.'
 ].join('\n')

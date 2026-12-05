@@ -41,6 +41,7 @@
               "resume_run",
               "send_directive",
               "continue_run",
+              "finish_run",
               "rerun_from",
               "set_qr_code",
               "answer_gaps"

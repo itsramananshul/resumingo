@@ -38,6 +38,10 @@ For Windows speech development, run `node scripts/fetch-whisper.mjs` to fetch bi
 
 Tests that need LaTeX skip when the executables are unavailable. The real speech test needs the test Whisper binary and model. Browser microphone permission and the keyboard recording flow need a manual check.
 
+The Electron smoke script opens the first-launch gate in a disposable app data directory and accepts it through the UI. After building, run `node scripts/smoke-electron.cjs --legal` for the gate and Settings checks. Set `RT_SCREENSHOTS` to `docs/screenshots` to capture the gate at 1280 by 800.
+
+When changing the legal documents, update the matching version lines in `PRIVACY.md` and `TERMS.md`. An installation asks for acceptance again when that shared version changes.
+
 | Acceptance coverage | Tests |
 | --- | --- |
 | Golden LaTeX rendering and the bundled one-page PDF text reference | [resume](../tests/resume.test.ts), [PDF](../tests/pdf.test.ts) |

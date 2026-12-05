@@ -5,7 +5,7 @@
 | Windows | Windows 11 with PowerShell and WinGet |
 | Git | Git for Windows, for workspace history |
 | TeX | MiKTeX with Perl, or TeX Live, with `latexmk` and `pdflatex` |
-| Models | Claude Code and Codex CLI accounts for live runs |
+| Models | At least one of Claude Code, Codex, or OpenCode 2 for live runs |
 | Node.js | 22.12 or newer to build from source |
 | Voice | A microphone. The installer bundles the Windows CPU build of `whisper-cli`. |
 
@@ -16,21 +16,29 @@ Run these in PowerShell. Skip the Node.js line if you are using the installer.
 ```powershell
 winget install --id Git.Git --exact
 winget install --id OpenJS.NodeJS.LTS --exact
-winget install --id Anthropic.ClaudeCode --exact
-winget install --id OpenAI.Codex --exact
+git --version
 ```
 
-Open a new PowerShell window, then sign in and check both CLIs.
+Install at least one model CLI using its command below. OpenCode's npm installation requires Node.js.
+
+```powershell
+winget install --id Anthropic.ClaudeCode --exact
+winget install --id OpenAI.Codex --exact
+npm install -g @opencode/cli
+```
+
+Open a new PowerShell window, then use the sign-in and version commands for the CLI you installed.
 
 ```powershell
 claude auth login
 codex login
+opencode auth login
 claude --version
 codex --version
-git --version
+opencode --version
 ```
 
-If Git has no author configured, run `git config --global user.name "Your Name"` and `git config --global user.email "you@example.com"` with your details so Resumingo can commit approvals. [Claude Code setup](https://code.claude.com/docs/en/setup) · [Codex CLI](https://github.com/openai/codex)
+If Git has no author configured, run `git config --global user.name "Your Name"` and `git config --global user.email "you@example.com"` with your details so Resumingo can commit approvals. [Claude Code setup](https://code.claude.com/docs/en/setup) · [Codex CLI](https://github.com/openai/codex) · [OpenCode CLI](https://opencode.ai/docs/cli/)
 
 ## Install LaTeX
 
@@ -65,7 +73,9 @@ Run the setup file in `dist\` and launch Resumingo from Start. See [SmartScreen]
 
 ## First launch
 
-Open **Doctor** and run the checks. Git, both CLI versions and their flags, `latexmk`, `pdflatex`, and the baseline PDF checks should pass. Doctor checks CLI availability. Use the sign-in commands above to verify your account setup. For voice, choose **Install speech model**, select `small.en` or `base.en`, and then use **Test speech**. The model is downloaded once and reused. See [usage](../usage.md) to import your resume.
+Review and accept the Privacy Policy and Terms. Model roles start on Auto and use an installed CLI.
+
+Open **Doctor** and run the checks. Confirm Git, at least one model CLI, `latexmk`, `pdflatex`, and the baseline PDF checks pass. Use the sign-in commands above to verify your account setup. For voice, choose **Install speech model**, select `small.en` or `base.en`, and then use **Test speech**. The model is downloaded once and reused. See [usage](../usage.md) to import your resume.
 
 ## Update or uninstall
 

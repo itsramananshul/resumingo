@@ -1,4 +1,4 @@
-# Build "Resumingo": a local desktop app that keeps my career facts up to date and tailors my LaTeX resume to any job, using Claude Code and Codex together
+# Resumingo app specification
 
 You are building a desktop application for job seekers. Read this whole prompt and every file in this folder before writing any code. The files are the specification and seed data.
 
@@ -6,10 +6,10 @@ You are building a desktop application for job seekers. Read this whole prompt a
 
 I write my own resumes. When I apply to jobs I want tailored versions made fast, and I want them built only from what is actually true about me.
 
-1. **My resumes are the source of truth.** I upload the resumes I write (LaTeX, PDF or DOCX). The app reads them and keeps a living profile of facts about me. When I upload a newer resume with a new job, a new project, a new GPA or new numbers, the app proposes the profile updates and I approve them. Nothing about me is hardcoded in the app.
+1. **My resumes are the source of truth.** I upload the resumes I write (LaTeX, PDF or DOCX). The app reads them and keeps a living profile of facts about me. When I upload a newer resume with a new job, a new project, a new GPA or new numbers, the app applies the extracted profile updates in one change I can undo. Nothing about me is hardcoded in the app.
 2. **I can brain dump.** A notes area where I can write as much as I want, messy and rambling, about things I did or want on my resume. The app turns it into clean, reviewable fact proposals and asks me about anything vague.
-3. **I can talk to the app.** A chat panel where I type or speak (mic button, transcribed locally on my laptop) to an assistant that knows my profile, rules, ATS settings and current run. It can explain things and propose changes anywhere in the app (profile, skills, my rules, ATS rules, settings, the current resume). Every change appears as a proposal card with an exact before and after. **Nothing changes until I approve it.** Every approved change is versioned and can be undone.
-4. **Tailoring.** I paste a job description. The app scores my base resume like an ATS and a recruiter would, then **Claude Code CLI** drafts a tailored body, **Codex CLI** reviews it, Claude revises, and they go back and forth until both approve or I step in. The app renders the result into my exact LaTeX template (header and availability line locked), compiles it locally with pdfLaTeX, checks one page and ATS parsing, fixes layout with a small second debate if needed, re-scores, and shows me the LaTeX, a crisp PDF, a bullet level diff and a Big Interview style ATS report.
+3. **I can talk to the app.** A chat panel where I type or speak (mic button, transcribed locally on my laptop) to an assistant that knows my profile, rules, ATS settings and current run. It can explain things and propose changes anywhere in the app (profile, skills, my rules, ATS rules, settings, the current resume). Saved changes appear as proposal cards with exact before and after values. Chat run controls apply immediately and show a result.
+4. **Tailoring.** I paste a job description. The app scores my base resume and uses the selected models to rewrite it in turns. It renders the result into my chosen template, compiles it locally with pdfLaTeX, reviews the layout, and shows the PDF, LaTeX, bullet diff, and ATS report.
 
 Everything runs on my Windows laptop. Models are reached only through the two CLIs already installed and logged in on my machine.
 
@@ -17,9 +17,9 @@ This must feel like a real, polished product, not a gimmick: fast, clear, every 
 
 ## 1. Non negotiable rules
 
-1. **Truthfulness.** Resume text may only come from approved facts in the live profile and skills in the live inventory (verified or comfortable). Every bullet carries the fact IDs it is based on. The linter (`reference/lint.mjs`) blocks any number not present in an approved fact, any "Never claim" skill, any title, date, GPA or graduation date that differs from the identity facts, and anything banned in My Rules. Missing skills go to "Skills to learn". No hidden text, no keyword stuffing.
-2. **Nothing personal is hardcoded.** GPA, graduation date, titles, dates and personal rules are data in the workspace, derived from my resumes and my approved changes. Code reads them at run time. If my GPA or dates change on a new resume, everything follows after I approve the import.
-3. **Approval gate.** The assistant, the brain dump extractor and the resume importer only produce proposals. Only my approval applies a change. The one exception is a direct manual edit I make myself in an editor, which is applied immediately and still recorded in history.
+1. **Truthfulness.** Resume text may only come from approved facts in the live profile and skills in the live inventory (verified or comfortable). Every bullet carries the fact IDs it is based on. The linter (`reference/lint.mjs`) blocks any number not present in an approved fact, any title, date, GPA or graduation date that differs from the identity facts, and anything banned in My Rules. Missing skills go to "Skills to learn". No hidden text, no keyword stuffing.
+2. **Nothing personal is hardcoded.** GPA, graduation date, titles, dates and personal rules are data in the workspace, derived from my resumes and my approved changes. Code reads them at run time. If my GPA or dates change on a new resume, everything follows when the import applies.
+3. **Approval gate.** Chat and brain dump suggestions to saved data require approval. Resume imports, seed imports, direct manual edits, and chat run controls apply immediately.
 4. **Locked template.** The header (name, contact line, icons, QR code) and footer (availability line) of the base template never change during tailoring. Only the region between the body markers is generated, plus the six lines tagged `% @knob:<name>` within the limits in settings.
 5. **Agents never write LaTeX.** They output JSON (`schemas/resume_body.schema.json`). The app renders LaTeX with the reference renderer (`reference/renderBody.mjs`). Golden test: rendering `templates/body_baseline.json` reproduces `templates/body_baseline.tex` byte for byte.
 6. **One page, readable.** Exactly one page. Never reduce the font size.
@@ -34,9 +34,9 @@ This must feel like a real, polished product, not a gimmick: fast, clear, every 
 | `templates/body_baseline.tex` / `.json` | My current approved one page resume body, as LaTeX and JSON. |
 | `templates/resume_baseline_full.tex` | Template plus baseline body, ready to compile. |
 | `templates/resume_baseline_reference.pdf` | The sample resume compiled locally for compile parity checks. The original check used an Overleaf reference. |
-| `data/seed/seed_profile.md` | Seed facts with IDs and a bullet library. Imported on first launch as proposals, like any resume. Not a source of truth after that. |
-| `data/seed/skills_inventory.md` | Seed skills inventory: verified, comfortable, never claim, soft skills with evidence. |
-| `data/seed/identity.json` | Seed identity facts (name, school, degree, GPA, graduation, roles). Regenerated whenever a new base resume is approved. |
+| `data/seed/seed_profile.md` | Seed facts with IDs and a bullet library. Applied to the workspace when imported. |
+| `data/seed/skills_inventory.md` | Seed skills inventory: verified, comfortable, soft skills with evidence. |
+| `data/seed/identity.json` | Seed identity facts (name, school, degree, GPA, graduation, roles). Regenerated when a new base resume is selected. |
 | `data/my_rules.md` / `my_rules.json` | My personal rules (human text for prompts, JSON for the linter). Editable through approved proposals. |
 | `data/style_rules.md` | General writing and formatting rules. |
 | `config/ats_fixed_checks.json` | Locked ATS checks (Big Interview style categories plus parse integrity and format). Weights editable, checks not deletable. |
@@ -68,7 +68,7 @@ Resumingo/
   profile/
     profile.json        facts: [{ id, section, text, numbers[], sources[{type, ref, quote}], status: active|archived, created, updated }]
     identity.json       name, education {school, degree, gpa, graduation}, roles [{org, title, dates}]
-    skills.json         verified [{skill, category, evidence[]}], comfortable [...], never_claim [...], soft [{competency, evidence[]}]
+    skills.json         verified [{skill, category, evidence[]}], comfortable [...], soft [{competency, evidence[]}]
     bullet_library.json approved bullets from the base resume, each with fact IDs
   rules/
     my_rules.md, my_rules.json, style_rules.md, ats_rules.md, ats_checks.json
@@ -83,7 +83,7 @@ Resumingo/
   .git/
 ```
 
-On first launch: create the workspace, copy `rules/` and `template/` from this package, then offer to import the bundled sample, choose a private seed folder containing all three seed files, or upload a current resume. Each import requires proposal review.
+On first launch: create the workspace, copy `rules/` and `template/` from this package, then offer to import the bundled sample, choose a private seed folder containing all three seed files, or upload a current resume. Each import applies its extracted profile changes.
 
 ## 5. Resumes: the source of truth
 
@@ -93,9 +93,9 @@ On first launch: create the workspace, copy `rules/` and `template/` from this p
 1. Extract source text (LaTeX source as is; PDF text via pdf.js; DOCX via mammoth).
 2. For LaTeX, also split deterministically into header, body and footer using the section markers and `\begin{document}`; for the base resume this becomes the locked template (ask me to confirm the split visually).
 3. The model parses the body into ResumeBody JSON, extracts identity facts, and proposes profile changes (add_fact, update_fact, update_identity, add_skill) with exact quotes.
-4. **Import review screen:** left, the resume rendered; right, proposals grouped by section, each with before and after, source quote highlighted in the resume, and Approve / Edit / Reject. "Approve all high confidence" button. Questions from the model appear inline with an answer box.
-5. If the resume is set as Base: after approval, regenerate `identity.json`, `bullet_library.json` and `template/resume_template.tex` (header and footer from this resume, knob tags re added), and compile it once to confirm it matches.
-6. Re-uploading a newer version of a resume shows a diff against the previous version and only proposes what changed.
+4. **Import details:** view the resume and its optional import questions. The questions can be answered or dismissed.
+5. If the resume is set as Base: regenerate `identity.json`, `bullet_library.json` and `template/resume_template.tex` (header and footer from this resume, knob tags re added), and compile it once to confirm it matches.
+6. Re-uploading a newer version of a resume shows a diff against the previous version and applies only changed profile values.
 
 Resumes are often shortened for space, so the importer never archives facts just because they are missing; it only proposes archive when the new resume contradicts a fact.
 
@@ -111,7 +111,7 @@ Resumes are often shortened for space, so the importer never archives facts just
 
 - Each message goes to prompt `09_assistant.md` (schema `assistant_turn`) with the context listed there: current screen, current run, profile, identity, skills, My Rules, ATS Rules, settings, recent proposal history and the conversation.
 - The reply shows as a chat message. Proposals render inline as cards: summary, target, an exact before and after diff (text diff for strings, JSON diff for values), reason, confidence, and Approve / Edit / Reject. Rejecting can take a short reason that the assistant sees next turn.
-- A **Pending changes** tray in the top bar shows the count of unapproved proposals from any source (chat, notes, imports) and lets me review them in one place, approve in batch, or clear them.
+- A **Pending changes** tray in the top bar shows the count of unapproved proposals from chat and notes and lets me review them in one place, approve in batch, or clear them.
 - Before applying, the app validates each proposal: schema valid; `before` matches the current value exactly (otherwise mark it stale and ask the assistant to refresh it); for new or updated facts, every number in the fact text must appear in the source quote; edits to a run's resume must pass the linter. Invalid proposals cannot be approved and show why.
 - Applying a batch writes the files, commits to the workspace git with a message like "Approved 3 changes from chat: GPA, ATS rule, Task Harbor fact", and shows an Undo toast. A History screen lists every commit with its diff and an Undo button.
 - Action types and what they touch are defined in `schemas/proposal.schema.json`. Implement an `apply(proposal)` function per action type, each with a unit test.
@@ -133,7 +133,8 @@ Run both from the main process, in the relevant workspace or run folder, read on
 - **Claude Code:** `claude -p` with `--output-format json` and `--json-schema <schema>`; prompt through **stdin** (Windows command lines are about 8,000 characters max). Restrict tools so it cannot edit files or run commands. Pass `--model` only if set.
 - **Codex CLI:** `codex exec` with the prompt on stdin, `--output-schema <schema file>`, `-o <file>` for the final message, a read only sandbox, and `--skip-git-repo-check` (or a git repo in the folder). Pass `-m` only if set. Stream stderr progress into the UI log.
 - At startup, read `claude --help` and `codex exec --help`, detect which flags exist, and adapt. If structured output is unavailable, ask for one fenced JSON block, extract, validate with Ajv, retry once with the errors appended.
-- One interface: `ModelAdapter.run(promptText, schemaName) -> { json, raw, durationMs, sessionId? }`, with `ClaudeAdapter` and `CodexAdapter`. Roles (drafter, reviewer, ats_evaluator, job_extractor, importer, note_extractor, assistant, page_fitter, page_fit_verifier) are mapped to adapters in settings.
+- OpenCode runs with an isolated configuration and validates JSON extracted from its event output.
+- Roles select Auto, Claude Code, Codex, or OpenCode. Auto chooses from installed CLIs and uses a different reviewer when available.
 - Every call: timeout (default 6 minutes, assistant 3 minutes), cancellable (kill the process tree), and logged with the exact prompt, raw output and parsed JSON.
 - **Mock mode:** fake `claude` and `codex` scripts returning fixtures, so the full app can be tested without tokens.
 
@@ -144,12 +145,12 @@ Run folder `runs/<YYYY-MM-DD_HHmm>_<company>_<title>/`.
 1. Input: job description (required), apply URL (optional).
 2. Extract job (`01_extract_job.md`, schema `job_description`) to `job.json`.
 3. Baseline ATS: render the base body, compile, extract text, run deterministic checks, then the evaluator (`02_ats_evaluate.md`, schema `ats_report`). Show it immediately, including eligibility warnings.
-4. Draft (`03_claude_draft.md`, schema `resume_body`), lint.
-5. Review (`04_codex_review.md`, schema `review`).
-6. Revise (`05_claude_revise.md`, schema `revision`), lint.
-7. Repeat until both verdicts are approve and lint has no blocking or major violations, or `max_rounds` (default 4). On deadlock, show both versions side by side with open issues; I pick, edit, or type a directive that outranks both models in the next round. I can also use the chat panel at any time; its run edits are proposals like everything else.
-8. Render, compile, extract text.
-9. Layout check (section 11). On failure, page fit loop (`06_page_fit.md`, schema `page_fit`, then a verifier review), max 3 rounds, every change shown with before and after and every removed fact listed.
+4. Ask which values to use for GPA and graduation requirements. Apply answers to this run.
+5. Plan the rewrite with `11_tailoring_strategy.md`. Use online research by default if the selected CLI supports it. Ask about conflicting details.
+6. Draft, review, and revise with the `rewrite` schema. Compile each draft and show the current ATS match and best achievable match against the default 85% target.
+7. Repeat until both models approve the same version and lint has no blocking or major violations. Do not set a round limit. By default, pause after three rounds with almost no change. Ask which missing skills to include if the available evidence cannot reach the target. Accept that answer from the run or chat.
+8. Render, compile, and extract text.
+9. Ask both models to review the layout. Try a different strategy if a multi-page result stalls and ask for input after three strategy switches.
 10. Final ATS, before and after per check.
 11. Exports: `resume.pdf`, `resume_ats_safe.pdf` (header icon commands removed; see `docs/ATS_RESEARCH.md` section 5), `resume.tex`, `extracted_text.txt`, `transcript.md`, `diff.json`.
 
@@ -180,10 +181,10 @@ Calm, modern, dense but not cramped, in the spirit of Linear or Raycast. Dark by
 Left sidebar navigation: **Runs, New Run, Resumes, Profile, Notes, History, Settings.** Top bar: workspace name, Pending changes tray, chat toggle, Doctor status dot.
 
 1. **Runs:** past runs with company, title, date, score before and after, status, search.
-2. **New Run:** paste job description and URL, options (job title rule, projects to show, max rounds). Analyze shows the job card and baseline ATS with eligibility banner; Tailor starts the debate.
+2. **New Run** takes the job description, optional URL, job title rule, and project count. Analyze shows the job card, baseline ATS, and requirement questions. Tailor starts the rewrite.
 3. **Run workspace:** left stepper (Extract, Baseline ATS, Draft, Review rounds, Agreement, Compile, Layout, Final ATS, Export) with live status; center tabs **Debate** (Claude and Codex as a chat timeline with verdicts; issues as cards with severity, location and status across rounds; directive box), **Diff** (bullet by bullet with word highlights and fact ID chips that show the fact on hover), **LaTeX** (Monaco, locked regions read only and greyed), **ATS Report** (category list with Good Work / Almost There / Needs Work as documented in `examples/tql_bigInterview/`, detail panel with reason, evidence, fixes, keywords, skills to learn, eligibility, before and after toggle); right **PDF preview** (crisp, zoom, fit width, 1 page badge, switch between Normal, ATS safe, and "What the ATS sees").
 4. **Resumes:** library, upload, set Base, import review (section 5), version diff.
-5. **Profile:** identity card; facts by section with search, sources (click to jump to the resume line, note or chat message), edit, archive; skills board with Verified, Comfortable, Never claim columns (drag to move); bullet library.
+5. **Profile:** identity card; facts by section with search, sources (click to jump to the resume line, note or chat message), edit, archive; skills board with Verified and Comfortable columns (drag to move); bullet library.
 6. **Notes:** journal and editor, Extract, proposals and questions (section 6).
 7. **History:** every approved change set with diff and Undo.
 8. **Settings:** CLI paths and Doctor, models per role, voice (microphone, speech model, auto send, max recording length, keep audio on or off), debate parameters, layout knob limits, ATS Rules editor, check weights, My Rules editor, style rules editor, template viewer, export and import of the whole workspace as a zip.
@@ -193,7 +194,7 @@ Left sidebar navigation: **Runs, New Run, Resumes, Profile, Notes, History, Sett
 
 1. Golden render: `renderBody(body_baseline.json)` equals `templates/body_baseline.tex` byte for byte.
 2. Baseline compile: 1 page; extracted text equals the bundled sample reference text (whitespace normalized).
-3. Lint: baseline has no blocking violations. A body with a title not in identity, a GPA different from identity, a banned title from My Rules, an em dash, a never claim skill, or a number not in any approved fact fails with the right rule.
+3. Lint: baseline has no blocking violations. A body with a title not in identity, a GPA different from identity, a banned title from My Rules, an em dash, or a number not in any approved fact fails with the right rule.
 4. Nothing hardcoded: change `identity.json` GPA through an approved proposal; the next run and the linter use the new value with no code change.
 5. Import: uploading a resume whose GPA, an end date and one bullet differ from the profile produces exactly an update_identity for GPA, an update_identity for the date, and an update_fact or add_fact for the bullet; a fact merely missing from the new resume is not archived.
 6. Brain dump: a note saying "it got a lot of users" produces a fact without a number plus a question, never an invented number.

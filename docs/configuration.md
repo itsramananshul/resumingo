@@ -8,11 +8,15 @@ On the first launch after an update, Resumingo moves the old default workspace a
 
 | Setting | Key | Behavior |
 | --- | --- | --- |
-| Executables | `paths.claude`, `paths.codex`, `paths.latexmk`, `paths.pdflatex` | Use a command on PATH or enter its full path in **CLI paths**. On Windows, the Codex path must resolve to the native executable. |
-| Model names | `models.claude_model`, `models.codex_model` | Leave blank to use the CLI's default. A model name applies to every role assigned to that CLI. |
+| Executables | `paths.claude`, `paths.codex`, `paths.opencode`, `paths.latexmk`, `paths.pdflatex` | Use a command on PATH or enter its full path in **CLI paths**. On Windows, the Codex path must resolve to the native executable. |
+| Model names | `models.claude_model`, `models.codex_model`, `models.opencode_model` | Leave blank to use the CLI's default. A model name applies to every role assigned to that CLI. OpenCode uses `provider/model` with an optional `#variant`. |
 | Reasoning | `models.codex_reasoning_effort` | Defaults to `medium`. Choose an effort the selected Codex model supports. |
-| Model roles | `roles.drafter`, `roles.reviewer`, `roles.ats_evaluator`, `roles.job_extractor`, `roles.page_fitter`, `roles.page_fit_verifier`, `roles.importer`, `roles.note_extractor`, `roles.assistant` | Each role selects `claude` or `codex`. Codex handles review and page-fit verification by default. Claude handles the other roles. |
-| Mock mode | `mock_mode` | Use local fixtures for both CLIs. To enable it at launch, use the web launcher's `--mock` option or set `RESUME_TAILOR_MOCK=1`. |
+| Model roles | `roles.drafter`, `roles.reviewer`, `roles.ats_evaluator`, `roles.job_extractor`, `roles.page_fitter`, `roles.page_fit_verifier`, `roles.importer`, `roles.note_extractor`, `roles.assistant` | Each role selects `auto`, `claude`, `codex`, or `opencode`. New workspaces default to Auto. |
+| Mock mode | `mock_mode` | Use local fixtures for all three CLIs. To enable it at launch, use the web launcher's `--mock` option or set `RESUME_TAILOR_MOCK=1`. |
+
+Choose a preset under **Model roles** to set all roles together, or change each role individually. Auto prefers Claude Code, then Codex, then OpenCode. It uses a different CLI for review and page-fit verification when one is available. If a selected CLI is missing, Resumingo uses another available CLI and reports the switch in the run log. Doctor checks which CLIs can launch and shows their versions and flags.
+
+Online research during strategy is enabled by default in `models.research_online`. A supported CLI receives only public job context for the research call. Turn it off under **Model roles**.
 
 ## Voice
 
@@ -26,9 +30,20 @@ On the first launch after an update, Resumingo moves the old default workspace a
 
 ## Runs and layout
 
-- **Maximum rounds** sets `debate.max_rounds`, which defaults to four. **New Run > Max rounds** overrides it for one run. The current pipeline implements the agreement and deadlock behavior in code. Changing `debate.stop_when` or `debate.on_deadlock` does not switch algorithms.
+- **Fact checking** sets `resume.strictness`. **Your own stuff counts** (`own_facts`) is the default and uses your resumes, profile, notes, and chat. Choose `loose` to allow reasonable inferences and rounding, `none` to skip fact checks, or `strict` to require approved facts and fact IDs. My Rules still apply in every mode.
+- **ATS match target** sets `resume.ats_target` and defaults to 85%. The run shows the best achievable match and asks which missing terms to include when your evidence falls short of the target.
+- Debate has no round limit. **Advanced > Pause if 3 rounds in a row change almost nothing** sets `debate.pause_on_stall`, which defaults to true.
+- After analysis, answer any GPA and graduation questions before tailoring. Graduation defaults to the latest month allowed by the posting. GPA requires a choice. Answers apply only to that run.
 - **Layout knob limits** sets `layout_knobs.line_spacing`, `bullet_gap_pt`, `entry_gap_pt`, `section_spacing_pt`, and `margins_in`. The first four have `min`, `default`, and `max` values. Margins use inches and have per-side defaults plus `min_any` and an optional `max_any`.
 - `exports.make_ats_safe_variant` defaults to `true` and controls whether a second PDF is built with the header icons removed.
+
+## Templates
+
+The workspace saves your choice and overrides in `settings.json` under `template`. The available keys are `choice`, `footer_enabled`, `footer_text`, `qr_enabled`, `qr_code_link`, `contact_icons`, `contact_lines`, `underline_links`, `section_order`, and `section_titles`. Use **Settings > Template and workspace > Template** to change these options and compile a preview before saving.
+
+Choose **Keep my resume’s format**, **Classic**, **Modern**, or **Compact**. You can set the QR link from chat.
+
+The app keeps the source in `template/source.tex` and writes the configured template to `template/resume_template.tex` when you save. History records both files and the settings in one commit. The saved options also apply when you extract your template again.
 
 ## ATS and writing rules
 

@@ -1,7 +1,7 @@
 # Mock mode
 
 Mock mode lets the whole Resumingo app run end to end without spending
-tokens. It replaces the real `claude` and `codex` CLIs with small, dependency
+tokens. It replaces the Claude Code, Codex, and OpenCode CLIs with small, dependency
 free Node scripts that read a prompt on stdin and print a fixture JSON object on
 stdout. Every fixture is a valid model output that passes its schema and, where
 it matters, the resume linter.
@@ -13,6 +13,7 @@ it matters, the resume linter.
 | `lib.mjs` | Shared routing and fixture loading logic. |
 | `claude-mock.mjs` | Fake `claude -p --output-format json --json-schema <s>`. |
 | `codex-mock.mjs` | Fake `codex exec [flags] -`. |
+| `opencode-mock.mjs` | Fake `opencode run` JSON events. |
 | `claude.cmd` / `codex.cmd` | Windows shims for manual testing (`@node "%~dp0claude-mock.mjs" %*`). |
 | `fixtures/*.json` | The canned model outputs. |
 | `fixtures/tql_job_description.txt` | The TQL posting text (test fixture). |
@@ -25,7 +26,7 @@ Each invocation is a fresh process and is stateless. The prompt is routed in
 three steps:
 
 1. **Prompt type** is detected from the distinctive first sentence of each
-   `package/prompts/0N_*.md` template (see `detectPromptType` in `lib.mjs`).
+   template in `package/prompts` (see `detectPromptType` in `lib.mjs`).
 2. For the debate prompts (review, revise) the **round** is read from the
    `Round: N` line.
 3. The **scenario** comes from `RT_MOCK_SCENARIO`.
@@ -36,14 +37,15 @@ three steps:
 |---|---|---|
 | 01 extract job | "You are a recruiting analyst" | `job_tql.json` |
 | 02 ATS evaluate | "You are the ATS evaluator" | `ats_report_baseline.json` or `ats_report_final.json` |
-| 03 draft | "You are tailoring the candidate's one page resume" | `draft_round1.json` |
-| 04 review round 1 | "You are the second reviewer" + `Round: 1` | `review_round1.json` |
-| 04 review round 2+ | same + `Round: 2` | `review_round2_approve.json` |
-| 05 revise | "You wrote the draft below" | `revision_round1.json` |
-| 06 page fit | "The agreed resume body compiled" | `page_fit_round1.json` |
+| 03 draft | "Here is my current resume" | `draft_round1.json` |
+| 04 review, 05 revise | Rewrite prompt with `Round: N` | `revision_round1.json` and the current body |
+| 06 page fit, 10 verifier | Layout rewrite prompt | `page_fit_round1.json` and the current body |
 | 07 import resume | "You are importing a resume" | `import_resume.json` |
 | 08 brain dump | "The candidate wrote (or pasted) a long" | `brain_dump.json` |
 | 09 assistant | "You are the assistant inside" + keyword | see below |
+| 10 template | "Describe the formatting of this resume" | `template_from_pdf.json` |
+| 11 strategy | "Here is the current resume" | `strategy.json` |
+| 12 research | "Research this company, role" | `research.json` |
 
 ### ATS baseline vs final
 
@@ -65,6 +67,7 @@ Chosen by keywords in the `<<<MSG ... MSG>>>` section of the prompt:
 
 - `GPA` -> `assistant_gpa.json`
 - `testing jobs` -> `assistant_ats_rule.json`
+- `Start a run for the smoke test.` -> `assistant_run.json`
 - anything else -> `assistant_generic.json`
 
 ## Env vars
@@ -77,16 +80,11 @@ Chosen by keywords in the `<<<MSG ... MSG>>>` section of the prompt:
 
 ## Scenarios
 
-- **normal** (default): draft -> review round 1 (changes_requested) -> revise
-  (approve) -> review round 2 (approve). The full debate converges.
-- **deadlock**: every review returns `review_round_deadlock.json`
-  (changes_requested with one major issue that stays open) and every revise
-  returns `revision_deadlock.json` (rejects it, verdict changes_requested), so
-  the loop runs to `max_rounds` and the deadlock UI takes over.
-- **pagefit**: the draft returns `draft_pagefit_long.json` (a valid, lint clean
-  body that is clearly longer than one page), every review returns
-  `review_pagefit_approve.json` (approve), and the page fit prompt returns
-  `page_fit_round1.json` (trims it back with every change listed).
+- **normal** (default) rewrites the draft and then approves the same version.
+- **deadlock** returns unchanged bodies with a changes verdict until the stall rule pauses the run.
+- **pagefit** starts with a multi-page body and trims it during the layout pass.
+- **long_debate** alternates rewrites for eight rounds before agreement.
+- **layout_stall** leaves the multi-page body unchanged while the layout strategies change.
 
 ## CLI surface
 

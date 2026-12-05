@@ -1,10 +1,10 @@
 # Resumingo: spec package
 
-This folder is everything a coding agent needs to build Resumingo, a local Windows desktop app that keeps approved career facts up to date from resumes, notes and chat, and tailors a LaTeX resume to any job using Claude Code CLI and Codex CLI together. It compiles resumes locally and scores them against ATS criteria. The included seed and baseline depict fictional candidate Jordan Lee.
+These are the prompts, schemas, rules, templates, and sample data for Resumingo. The app uses Claude Code, Codex, or OpenCode to tailor a resume, then compiles and scores the PDF locally. The sample profile and baseline depict fictional candidate Jordan Lee.
 
 ## How to use this package
 
-1. Unzip it into an empty folder, for example `C:\dev\resume-tailor`.
+1. Unzip it into an empty folder, for example `C:\dev\resumingo`.
 2. Open that folder in your coding agent (Claude Code or Codex).
 3. Give the agent this instruction:
 
@@ -16,8 +16,8 @@ This folder is everything a coding agent needs to build Resumingo, a local Windo
 ## How your data works in the app
 
 - Nothing about you is hardcoded. GPA, dates, titles and facts come from the resumes you upload and the changes you approve.
-- On first launch, upload your current resume, import the bundled fictional seed, or choose your own seed folder from the welcome screen or Settings. Imports generate proposals for review.
-- New job, new project, new GPA: upload the new resume, or write it in Notes, or tell the assistant in chat (type it or hit the mic and say it). You approve each change, and every change can be undone.
+- On first launch, upload your current resume, import the bundled fictional seed, or choose your own seed folder from the welcome screen or Settings. Imports apply extracted profile changes immediately.
+- New job, new project, new GPA: upload the new resume, or write it in Notes, or tell the assistant in chat (type it or hit the mic and say it). Review changes suggested in Notes or chat. Imported profile changes can be undone.
 
 ## Preparing a personal seed folder
 
@@ -33,7 +33,7 @@ Keep the three personal files together outside the source checkout. Edit persona
 
 - `PROMPT.md`: the build instructions for the coding agent.
 - `templates/`: the sample LaTeX template, the baseline body (LaTeX and JSON), and the locally compiled reference PDF. The original parity check used an Overleaf reference.
-- `data/seed/`: seed profile, skills inventory and identity. Imported once as proposals; after that the app's workspace is the source of truth.
+- `data/seed/`: seed profile, skills inventory and identity. Applies to the workspace on import.
 - `data/my_rules.*`, `data/style_rules.md`: your personal rules and general writing rules.
 - `config/`: locked ATS checks, editable ATS rules prompt, default settings.
 - `schemas/`: JSON Schemas for every model output, including proposals, chat turns, brain dump extraction and resume import.

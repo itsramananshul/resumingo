@@ -6,7 +6,7 @@ Run Resumingo in a local browser tab. Keep the Terminal window open while you us
 | --- | --- |
 | Node.js and Git | Node.js 22.12 or newer, plus system Git |
 | TeX | MacTeX, or BasicTeX with the packages below |
-| Models | Claude Code and Codex CLI accounts for live runs |
+| Models | At least one of Claude Code, Codex, or OpenCode 2 for live runs |
 | Voice | Optional `whisper-cli` and a microphone |
 
 ## Install the tools
@@ -15,15 +15,23 @@ With [Homebrew](https://brew.sh/) set up, run the following in Terminal.
 
 ```sh
 brew install node git
-npm install -g @anthropic-ai/claude-code
-npm install -g @openai/codex
-claude auth login
-codex login
-claude --version
-codex --version
 ```
 
-If Git has no author configured, run `git config --global user.name "Your Name"` and `git config --global user.email "you@example.com"` with your own details. [Claude Code setup](https://code.claude.com/docs/en/setup) · [Codex CLI](https://github.com/openai/codex)
+Install at least one model CLI. Use the installation, sign-in, and version commands for the CLI you choose.
+
+```sh
+npm install -g @anthropic-ai/claude-code
+npm install -g @openai/codex
+npm install -g @opencode/cli
+claude auth login
+codex login
+opencode auth login
+claude --version
+codex --version
+opencode --version
+```
+
+If Git has no author configured, run `git config --global user.name "Your Name"` and `git config --global user.email "you@example.com"` with your own details. [Claude Code setup](https://code.claude.com/docs/en/setup) · [Codex CLI](https://github.com/openai/codex) · [OpenCode CLI](https://opencode.ai/docs/cli/)
 
 ## Install LaTeX
 
@@ -69,7 +77,9 @@ npm run web
 
 You can also run `npx resumingo` inside the installed checkout. The launcher builds the app when the build is missing and opens your browser. Press Ctrl+C in Terminal to stop it. Use `npm run web -- --no-open` to open the printed URL yourself.
 
-Open **Doctor** and run the checks. Confirm Git, both CLIs, and the one-page baseline compile and text comparison pass. If you installed Whisper, choose **Install speech model**, download `small.en` or `base.en`, and use **Test speech**. Allow microphone access for the local site when prompted. The web app stores its models under `~/.resumingo/models`. See [usage](../usage.md) to import your resume.
+Review and accept the Privacy Policy and Terms. Model roles start on Auto and use an installed CLI.
+
+Open **Doctor** and run the checks. Confirm Git, at least one model CLI, and the one-page baseline compile and text comparison pass. If you installed Whisper, choose **Install speech model**, download `small.en` or `base.en`, and use **Test speech**. Allow microphone access for the local site when prompted. The web app stores its models under `~/.resumingo/models`. See [usage](../usage.md) to import your resume.
 
 ## Build a desktop app
 

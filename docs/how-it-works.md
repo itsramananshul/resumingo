@@ -2,33 +2,26 @@
 
 ## The source of truth
 
-The workspace stores approved facts, identity, and skills. A fact has a stable ID and source quotes. A resume bullet carries the IDs of the facts it draws on. The linter checks evidence references and numbers against approved facts, compares GPA, titles, and dates with your profile, and enforces the skills and style rules. Resume imports, notes, and chat can propose changes. A proposal only changes the profile or rules after approval. Approval commits include just the files touched, so the workspace's Git history can show and undo the change.
+The workspace stores your resumes, notes, chats, and profile. **Your own stuff counts** uses this material by default. Loose allows reasonable inferences and rounding. No restrictions skips fact checks. Strict requires approved facts, fact IDs, and skills from the inventory. My Rules apply in every mode. Resume and seed imports update the profile immediately. Chat and note suggestions for saved data require approval. Run controls, missing skills answers, and QR link changes apply directly from chat.
 
 ## From job posting to PDF
 
-**Analyze resume** extracts the job requirements and scores the current resume. **Tailor** starts with a Claude Code draft and a Codex review. Claude can revise the draft or explain why it rejected an issue. The loop stops when the reviewed body passes the lint gate, both models agree, and major issues are closed. At the round limit, you can choose a version or restart with a directive. Pinned bullets carry forward into later passes.
+**Analyze resume** extracts the posting requirements and scores your base resume. If GPA or graduation does not meet the posting, the run asks which value to use. Work authorization is shown for reference. Answers apply only to that run.
 
-Models return a validated JSON body. The renderer fills the LaTeX template, and `latexmk` runs pdfLaTeX locally. The layout check counts pages and inspects rendered lines. Page fit asks for targeted wording changes first, then can use bounded spacing or margin changes. The font size stays fixed. Resumingo can compile a second PDF with the header icons removed. [Resume template](../package/templates/resume_template.tex)
+**Tailor** starts with a strategy. Online research is on by default when the selected CLI supports it. Confirm any conflicting details before the rewrite. Models take turns until both approve the same version and it passes lint. Each compiled draft shows the current ATS match, possible additions, and the best achievable match. The default target is 85%. If the best match falls short, the app asks which missing skills to include for this run. There is no round limit. By default, three rounds with almost no change pause the run if the models have not reached a usable agreement.
+
+The app validates the resume body and compiles your chosen template locally with pdfLaTeX. Both models review the layout even when it already fits. They can trim, restore evidence, or adjust spacing. On a stalled multi-page result the app tries up to three other strategies before asking for input. A one-page result proceeds with any remaining layout warnings. Resumingo can also compile a copy with header icons removed. [Resume template](../package/templates/resume_template.tex)
 
 ## What the ATS report checks
 
-Resumingo compares the posting with text extracted from the actual PDF. It checks hard-skill keywords and aliases, graduation and other eligibility requirements, text extraction, and layout. It also looks for issues such as tiny, white, or off-page text. A model adds context and suggested fixes to the fixed checks. A keyword you lack stays a gap. The before and after scores are estimates based on the configured checks. [ATS implementation](../src/core/ats/index.ts)
+Resumingo compares the posting with text extracted from the actual PDF. It checks hard-skill keywords and aliases, graduation and other eligibility requirements, text extraction, and layout. It also looks for issues such as tiny, white, or off-page text. A model adds context and suggested fixes to the fixed checks. A missing keyword appears as a gap. Keyword repetition limits apply in Strict mode. Names, organizations, locations, schools and dates are excluded. The before and after scores are estimates based on the configured checks. [ATS implementation](../src/core/ats/index.ts)
 
 ## Model CLI calls
 
-The adapters send prompts on stdin and use only flags advertised by `claude --help` or `codex exec --help`. With support for all flags, the calls have this shape. The model argument is optional.
-
-```text
-claude -p --output-format json --json-schema <schema JSON> --tools "" --strict-mcp-config --disable-slash-commands --setting-sources project --system-prompt <app prompt> --no-session-persistence [--model <model>]
-codex exec -s read-only --skip-git-repo-check --ephemeral --ignore-user-config --color never --output-schema <schema file> -o <temporary output file> -c model_reasoning_effort=medium [-m <model>] -
-```
-
-During development, a tiny call with plain `claude -p` loaded the user's MCP servers and plugins and used about 660,000 tokens. The lean flags limit that startup context while preserving account login. Codex gets its reasoning effort explicitly because the invocation ignores user config. On Windows the app resolves Claude's npm shim to the native executable and minimizes the schema argument to stay within the command-line budget.
-
-If a CLI lacks structured output, the adapter asks for one fenced JSON block. Ajv validates the response, and the adapter retries once with the validation errors. Calls time out after six minutes by default, or three for the Assistant. Cancel stops the process tree. [Claude adapter](../src/core/models/claude.ts) · [Codex adapter](../src/core/models/codex.ts)
+Auto chooses from the installed Claude Code, Codex, and OpenCode CLIs and uses a different CLI for review when available. One CLI can fill both roles. The adapters send prompts on stdin, validate the JSON response, and retry once on a validation error. OpenCode runs with an isolated configuration. The research call can use supported web tools and receives public job context only. [Model configuration](configuration.md#models-and-paths)
 
 ## Where data goes
 
 Electron and the web app share the React UI and Node.js services. The Electron renderer calls the services through IPC. The web server listens on `127.0.0.1` and serves the UI with an authenticated local WebSocket and upload endpoint. Each launch makes a new session URL. Keep that URL private.
 
-Resumes, notes, run logs, PDFs, and workspace Git history are stored locally. In live mode, the CLIs send the relevant prompt context, which can include resume, job, and profile text, to their respective providers. Mock mode substitutes local fixtures. Audio goes to the local `whisper-cli` process. The app's direct download is the speech model you select in Doctor or microphone setup.
+The workspace opens after you accept the current Privacy Policy and Terms. Its default location is `%USERPROFILE%\Resumingo` on Windows and `~/Resumingo` on macOS and Linux. On first launch after an update, the old default moves automatically if the new folder does not exist. Live AI calls send prompt context through the CLIs. Mock mode uses local fixtures, and voice uses local `whisper-cli`. [Privacy Policy](../PRIVACY.md)
